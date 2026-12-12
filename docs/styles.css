@@ -9,6 +9,9 @@ a { color: inherit; text-decoration: none; }
 button { font: inherit; color: inherit; }
 button:focus-visible, a:focus-visible, input:focus-visible { outline: 2px solid var(--link); outline-offset: 2px; }
 .muted { color: var(--muted); }
+.intro { margin: 0; }
+.sub { margin: -4px 0 10px; font-size: 14px; }
+.lnk { color: var(--link); }
 
 /* Üst bar + gezinme */
 .top { position: sticky; top: 0; z-index: 5; background: rgba(14,15,17,.92); backdrop-filter: blur(8px); border-bottom: 1px solid var(--line2); }

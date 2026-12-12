@@ -1,0 +1,7 @@
+# GitHub Actions sürümlerini güvenlik güncellemeleri için haftalık denetler.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly

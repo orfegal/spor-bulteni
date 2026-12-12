@@ -17,7 +17,12 @@ buildBulletin().then((data) => {
   const html = fs.readFileSync(path.join(root, 'public', 'index.html'), 'utf8')
     .replace('<html lang="tr">', '<html lang="tr" data-src="data.json">')
     .replace('href="/styles.css"', 'href="styles.css"')
-    .replace('src="/app.js"', 'src="app.js"');
+    .replace('src="/app.js"', 'src="app.js"')
+    // Güvenlik: GitHub Pages HTTP başlığı ayarlamaya izin vermediği için politika meta etiketleriyle verilir.
+    // Yalnızca sitenin kendi dosyaları yüklenebilir; satır içi/harici betik, form gönderimi, eklenti ve <base> değişikliği engellenir.
+    .replace('<meta charset="utf-8">', `<meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'; upgrade-insecure-requests">
+  <meta name="referrer" content="strict-origin-when-cross-origin">`);
   fs.writeFileSync(path.join(out, 'index.html'), html);
   for (const f of ['app.js', 'styles.css']) fs.copyFileSync(path.join(root, 'public', f), path.join(out, f));
   fs.writeFileSync(path.join(out, 'data.json'), JSON.stringify(data));

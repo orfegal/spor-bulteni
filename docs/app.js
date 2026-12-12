@@ -11,6 +11,12 @@
   const KEY = 'spor-bulteni-tercihler-v1';
   const $ = (id) => document.getElementById(id);
 
+  // Tıklama tuzağına (clickjacking) karşı: yayınlanan site başka bir sayfanın içine gömülürse içerik gösterilmez.
+  if (document.documentElement.dataset.src && window.top !== window.self) {
+    document.body.textContent = 'Bu sayfa yalnızca kendi adresinde açılabilir.';
+    return;
+  }
+
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const url = (u) => (/^https?:\/\//i.test(u || '') ? u : null);
   const ext = (href, text) => (url(href) ? `<a href="${esc(href)}" target="_blank" rel="noopener">${text}</a>` : text);
@@ -165,13 +171,13 @@
       return `<article class="bz" data-id="${esc(m.id)}">
         <div class="bz-top"><span>${esc(m.competition)}</span><span>${st}</span></div>
         <div class="bz-teams"><span>${esc(m.home.name)} – ${esc(m.away.name)}</span>${sc}</div>
-        <div class="meter" aria-hidden="true"><i style="--w:${Math.round((b.score / max) * 100)}%"></i></div>
+        <div class="meter" aria-hidden="true"><i data-w="${Math.round((b.score / max) * 100)}"></i></div>
         <div class="bz-cnt">${b.mentions} haberde geçiyor${b.both ? ` · ${b.both} haber doğrudan bu maçla ilgili` : ''}</div>
         <ul class="bz-refs">${b.refs.map((r) => `<li>${ext(r.link, esc(r.title))} <span>${esc(r.source)} · ${ago(r.published)}</span></li>`).join('')}</ul>
       </article>`;
     }).join('')}</div>`;
   }
-  const sub = (t) => `<p class="muted" style="margin:-4px 0 10px;font-size:14px">${t}</p>`;
+  const sub = (t) => `<p class="muted sub">${t}</p>`;
 
   const PAGE = {
     ana(d) {
@@ -198,21 +204,21 @@
       const list = [...d.matches.live, ...d.matches.upcoming].filter(isFoot);
       const t = tabs('maclar', leagueKeys(list));
       const items = list.filter(byTab(state.tab.maclar));
-      return `<div><h1>Bugünün Maçları</h1><p class="muted" style="margin:0">Canlı ve yaklaşan futbol maçları. ☆ ile maçı takip et.</p>${t}</div>
+      return `<div><h1>Bugünün Maçları</h1><p class="muted intro">Canlı ve yaklaşan futbol maçları. ☆ ile maçı takip et.</p>${t}</div>
         <div>${items.length ? grouped(items, 'today', {}) : '<p class="hint">Bu seçimde canlı veya yaklaşan maç yok.</p>'}</div>`;
     },
     sonuclar(d) {
       const list = d.matches.results.filter(isFoot);
       const t = tabs('sonuclar', leagueKeys(list));
       const items = list.filter(byTab(state.tab.sonuclar));
-      return `<div><h1>Sonuçlar</h1><p class="muted" style="margin:0">Dün öğleden bu yana tamamlanan futbol maçları ve golcüler.</p>${t}</div>
+      return `<div><h1>Sonuçlar</h1><p class="muted intro">Dün öğleden bu yana tamamlanan futbol maçları ve golcüler.</p>${t}</div>
         <div>${items.length ? grouped(items, 'res', { detail: true }) : '<p class="hint">Bu seçimde tamamlanan maç yok.</p>'}</div>`;
     },
     haberler(d) {
       const t = tabs('haberler', [['all', 'Tümü'], ['tr', 'Türkiye'], ['en', 'Dünya']]);
       const items = allNews(d).filter(isFoot).filter((n) => state.tab.haberler === 'all' || n.lang === state.tab.haberler);
       const top = items.slice(0, 8); const more = items.slice(8);
-      return `<div><h1>Futbol Haberleri</h1><p class="muted" style="margin:0">Son 24 saatin doğrulanmış gelişmeleri; dedikodu ve söylenti içerikleri alınmaz.</p>${t}</div>
+      return `<div><h1>Futbol Haberleri</h1><p class="muted intro">Son 24 saatin doğrulanmış gelişmeleri; dedikodu ve söylenti içerikleri alınmaz.</p>${t}</div>
         <div><h2>Öne çıkanlar</h2>${top.length ? newsList(top) : '<p class="hint">Bu seçimde haber yok.</p>'}</div>
         ${more.length ? `<div><h2>Diğer başlıklar</h2><ul class="heads">${more.map((n) => `<li>${ext(n.link, esc(n.title))}<span>${esc(n.source)} · ${ago(n.published)}</span></li>`).join('')}</ul></div>` : ''}`;
     },
@@ -226,7 +232,7 @@
       const news = allNews(d).filter((n) => !isFoot(n) && sportOn(n.category) && (cat === 'all' || cat === 'fav' || n.category === cat)).slice(0, 6);
       const bz = buzzCards(d, (m) => vis(m) && f(m), 3);
       const up = upcoming.filter(f); const rs = results.filter(f);
-      return `<div><h1>Diğer Sporlar</h1><p class="muted" style="margin:0">Basketbol, tenis, motor sporları ve diğer branşlar. Göstermek istediklerini <a href="#tercihler" style="color:var(--link)">Tercihlerim</a>'den seç.</p>${t}</div>
+      return `<div><h1>Diğer Sporlar</h1><p class="muted intro">Basketbol, tenis, motor sporları ve diğer branşlar. Göstermek istediklerini <a class="lnk" href="#tercihler">Tercihlerim</a>'den seç.</p>${t}</div>
         <div><h2>Canlı ve yaklaşan</h2>${up.length ? grouped(up, 'o-today', {}) : '<p class="hint">Bu seçimde canlı veya yaklaşan karşılaşma yok.</p>'}</div>
         <div><h2>Sonuçlar</h2>${rs.length ? grouped(rs, 'o-res', { detail: true }) : '<p class="hint">Bu seçimde tamamlanan karşılaşma yok.</p>'}</div>
         ${bz ? `<div><h2>Gündemde</h2>${sub('Son 24 saatte haberlerde en çok anılanlar.')}${bz}</div>` : ''}
@@ -234,7 +240,7 @@
     },
     tercihler() {
       const sw = (id, label, on, desc = '') => `<label class="sw"><span>${label}${desc ? `<br><small class="muted">${desc}</small>` : ''}</span><input type="checkbox" data-pref="${id}" ${on ? 'checked' : ''}></label>`;
-      return `<div><h1>Tercihlerim</h1><p class="muted" style="margin:0">Seçimlerin yalnızca bu tarayıcıda saklanır.</p></div>
+      return `<div><h1>Tercihlerim</h1><p class="muted intro">Seçimlerin yalnızca bu tarayıcıda saklanır.</p></div>
         <div class="pref"><h2>Favori takımlar</h2><p>Seçtiğin takımların maçları ★ ile işaretlenir, listelerde öne çıkar ve ana sayfada gösterilir.</p>
           <input class="search" id="team-q" type="search" placeholder="Takım ara…" value="${esc(state.teamQuery)}" autocomplete="off">
           <div class="chips" id="team-chips">${teamChips()}</div></div>
@@ -275,6 +281,7 @@
     const view = $('view');
     if (!state.data && state.page !== 'tercihler') { view.innerHTML = '<p class="muted">Yükleniyor…</p>'; return; }
     view.innerHTML = PAGE[state.page](state.data);
+    view.querySelectorAll('.meter i[data-w]').forEach((el) => el.style.setProperty('--w', `${Math.min(100, Math.max(0, Number(el.dataset.w) || 0))}%`));
     // Skoru değişen maçları kısa süre vurgula
     for (const id of state.changed) view.querySelectorAll(`[data-id="${CSS.escape(id)}"] .s`).forEach((el) => el.classList.add('flash'));
     if (focus) { view.focus({ preventScroll: true }); window.scrollTo({ top: 0, behavior: 'smooth' }); }
