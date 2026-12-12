@@ -1,7 +1,9 @@
 name: Bülteni yayınla
 
-# Her 30 dakikada bir gerçek veriyi çekip docs/ klasörünü yeniler ve main dalına gönderir.
-# GitHub Pages ayarı: Source = Deploy from a branch, Branch = main, Folder = /docs
+# Her 30 dakikada bir gerçek veriyi çekip siteyi yeniler.
+# Pages ayarı hangisi olursa olsun çalışır:
+#  - Source = GitHub Actions  → "deploy" işi doğrudan yayınlar
+#  - Source = Deploy from a branch (main, /docs) → güncellenen docs/ klasöründen yayınlanır
 on:
   schedule:
     - cron: '*/30 * * * *'   # GitHub yoğunlukta birkaç dakika geciktirebilir
@@ -13,6 +15,7 @@ on:
 permissions:
   contents: write
   pages: write
+  id-token: write
 
 concurrency:
   group: bulten
@@ -37,7 +40,17 @@ jobs:
           git commit -m "Bülten verisi güncellendi: $(date -u +'%Y-%m-%d %H:%M') UTC"
           git pull --rebase origin main
           git push origin HEAD:main
-      - name: Pages yayınını başlat
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: gh api -X POST "repos/${{ github.repository }}/pages/builds" || echo "Pages yayını kendiliğinden başlayacak"
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: docs
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    continue-on-error: true   # Source "Deploy from a branch" ise bu adım gerekmez
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
