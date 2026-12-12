@@ -90,9 +90,9 @@ Bu bir anket veya tahmin değil, gerçek haber sayımıdır.
 
 ## GitHub Pages ile yayın (sunucusuz)
 
-`.github/workflows/pages.yml` her 30 dakikada bir `node scripts/build-site.js` çalıştırır; gerçek veriyi çekip `site/` klasörüne
-statik siteyi (`data.json` dahil) üretir ve GitHub Pages'e yayınlar. Gerekli ayarlar: depo **Public** olmalı ve
-Settings → Pages → Source = **GitHub Actions** seçilmeli.
+`.github/workflows/pages.yml` her 30 dakikada bir `node scripts/build-site.js` çalıştırır; gerçek veriyi çekip `docs/` klasörüne
+statik siteyi (`data.json` dahil) üretir ve main dalına gönderir. Gerekli ayarlar: depo **Public** olmalı ve
+Settings → Pages → Source = **Deploy from a branch**, Branch = **main**, Folder = **/docs**.
 
 ## Yayına alma
 

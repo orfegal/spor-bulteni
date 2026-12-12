@@ -1,11 +1,12 @@
 'use strict';
-// GitHub Pages gibi statik barındırma için siteyi üretir: site/ klasörüne index.html, app.js, styles.css ve data.json.
+// GitHub Pages gibi statik barındırma için siteyi üretir: docs/ klasörüne index.html, app.js, styles.css ve data.json.
 // Tarayıcı veriyi data.json'dan okur; dosyayı GitHub Actions düzenli aralıklarla yeniden üretir.
 const fs = require('fs');
 const path = require('path');
 const { buildBulletin } = require('../lib/bulletin');
 const root = path.join(__dirname, '..');
-const out = path.join(root, 'site');
+// Çıktı klasörü: varsayılan docs/ (GitHub Pages "Deploy from a branch: main /docs" ayarı için)
+const out = path.join(root, process.env.OUT_DIR || 'docs');
 
 buildBulletin().then((data) => {
   if (data.sources.every((s) => !s.ok && !s.stale)) {
@@ -22,5 +23,5 @@ buildBulletin().then((data) => {
   fs.writeFileSync(path.join(out, 'data.json'), JSON.stringify(data));
   fs.writeFileSync(path.join(out, '.nojekyll'), '');
   const m = data.matches;
-  console.log(`site/ hazır · ${data.generatedAt} · canlı ${m.live.length}, yaklaşan ${m.upcoming.length}, sonuç ${m.results.length}, haber ${data.highlights.length}`);
+  console.log(`${path.basename(out)}/ hazır · ${data.generatedAt} · canlı ${m.live.length}, yaklaşan ${m.upcoming.length}, sonuç ${m.results.length}, haber ${data.highlights.length}`);
 }).catch((e) => { console.error(e); process.exit(1); });

@@ -1,20 +1,22 @@
 name: Bülteni yayınla
 
+# Her 30 dakikada bir gerçek veriyi çekip docs/ klasörünü yeniler ve main dalına gönderir.
+# GitHub Pages ayarı: Source = Deploy from a branch, Branch = main, Folder = /docs
 on:
   schedule:
-    - cron: '*/30 * * * *'   # her 30 dakikada bir (GitHub yoğunlukta birkaç dakika geciktirebilir)
+    - cron: '*/30 * * * *'   # GitHub yoğunlukta birkaç dakika geciktirebilir
   workflow_dispatch:
   push:
     branches: [main]
+    paths-ignore: ['docs/**']
 
 permissions:
-  contents: read
+  contents: write
   pages: write
-  id-token: write
 
 concurrency:
-  group: pages
-  cancel-in-progress: true
+  group: bulten
+  cancel-in-progress: false
 
 jobs:
   build:
@@ -24,17 +26,18 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: node scripts/build-site.js
-      - uses: actions/upload-pages-artifact@v3
-        with:
-          path: site
-
-  deploy:
-    needs: build
-    runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    steps:
-      - id: deployment
-        uses: actions/deploy-pages@v4
+      - name: Bülteni üret
+        run: node scripts/build-site.js
+      - name: docs/ klasörünü gönder
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs
+          if git diff --cached --quiet; then echo "Değişiklik yok"; exit 0; fi
+          git commit -m "Bülten verisi güncellendi: $(date -u +'%Y-%m-%d %H:%M') UTC"
+          git pull --rebase origin main
+          git push origin HEAD:main
+      - name: Pages yayınını başlat
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X POST "repos/${{ github.repository }}/pages/builds" || echo "Pages yayını kendiliğinden başlayacak"
