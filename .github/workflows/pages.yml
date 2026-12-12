@@ -41,7 +41,7 @@ jobs:
           git commit -m "Bülten verisi güncellendi: $(date -u +'%Y-%m-%d %H:%M') UTC"
           git pull --rebase origin main
           git push origin HEAD:main
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@v5
         with:
           path: docs
 
