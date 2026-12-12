@@ -1,0 +1,13 @@
+{
+  "name": "spor-bulteni",
+  "version": "0.1.0",
+  "description": "Günlük Spor Bülteni – gerçek veri kaynaklarına bağlanan hafif spor bülteni (MVP)",
+  "main": "server.js",
+  "type": "commonjs",
+  "engines": { "node": ">=18" },
+  "scripts": {
+    "start": "node server.js",
+    "check": "node scripts/check-sources.js"
+  },
+  "license": "MIT"
+}
