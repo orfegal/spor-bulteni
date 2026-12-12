@@ -2,8 +2,10 @@
 (() => {
   // ================= Ayarlar ve yardımcılar =================
   const TZ = 'Europe/Istanbul';
-  const SPORTS = { football: 'Futbol', basketball: 'Basketbol', tennis: 'Tenis', motorsport: 'Motor Sporları', other: 'Diğer' };
-  const PAGES = ['ana', 'maclar', 'sonuclar', 'haberler', 'tercihler'];
+  // Uygulama futbol odaklıdır; diğer branşlar ayrı "Diğer Sporlar" sayfasında yer alır.
+  const OTHER = { basketball: 'Basketbol', tennis: 'Tenis', motorsport: 'Motor Sporları', other: 'Diğer' };
+  const PAGES = ['ana', 'maclar', 'sonuclar', 'haberler', 'diger', 'tercihler'];
+  const isFoot = (x) => (x.sport || x.category) === 'football';
   const PER_LEAGUE = 5;
   const DATA_URL = document.documentElement.dataset.src || '/api/bulletin';
   const KEY = 'spor-bulteni-tercihler-v1';
@@ -34,20 +36,19 @@
   }
 
   // ================= Tercihler (yalnızca bu tarayıcıda saklanır) =================
-  const DEFAULTS = { sports: { football: true, basketball: true, tennis: true, motorsport: true, other: true }, teams: [], follow: [], turkeyFirst: true, anim: true };
+  const DEFAULTS = { sports: { basketball: true, tennis: true, motorsport: true, other: true }, teams: [], follow: [], turkeyFirst: true };
   function loadPrefs() {
     try { const p = JSON.parse(localStorage.getItem(KEY) || 'null'); if (p) return { ...DEFAULTS, ...p, sports: { ...DEFAULTS.sports, ...p.sports } }; } catch { /* depolama kapalı olabilir */ }
     return JSON.parse(JSON.stringify(DEFAULTS));
   }
   let prefs = loadPrefs();
-  function savePrefs() { try { localStorage.setItem(KEY, JSON.stringify(prefs)); } catch { /* yoksay */ } applyAnim(); }
-  const applyAnim = () => document.body.classList.toggle('anim', !!prefs.anim);
+  function savePrefs() { try { localStorage.setItem(KEY, JSON.stringify(prefs)); } catch { /* yoksay */ } }
 
   const state = { data: null, page: 'ana', tab: {}, open: new Set(), timer: null, busy: false, prevScores: new Map(), changed: new Set(), teamQuery: '' };
 
   // ================= Veri yardımcıları =================
   const allMatches = () => (state.data ? [...state.data.matches.live, ...state.data.matches.upcoming, ...state.data.matches.results] : []);
-  const sportOn = (s) => prefs.sports[s] !== false;
+  const sportOn = (s) => s === 'football' || prefs.sports[s] !== false;
   const isFav = (m) => m.kind === 'versus' && (prefs.teams.includes(m.home.fullName) || prefs.teams.includes(m.away.fullName));
   const isFollowed = (m) => prefs.follow.includes(m.id);
   const rank = (m) => (isFav(m) || isFollowed(m) ? 1000 : 0) + (prefs.turkeyFirst ? m.priority : m.tier || m.priority);
@@ -103,14 +104,26 @@
     state.tab[page] = cur;
     return `<div class="tabs" role="group" aria-label="Filtre">${keys.map(([k, l]) => `<button type="button" data-tab="${page}:${k}" aria-pressed="${cur === k}">${l}</button>`).join('')}</div>`;
   }
-  function sportKeys(list, extra = true) {
+  // Futbol sekmeleri: Tümü / ★ Takımlarım / Türkiye / ligler (öncelik sırasıyla)
+  function leagueKeys(list) {
     const keys = [['all', 'Tümü']];
-    if (extra && list.some((m) => isFav(m) || isFollowed(m))) keys.push(['fav', '★ Takımlarım']);
-    if (extra && list.some((m) => m.turkish)) keys.push(['turkey', 'Türkiye']);
-    for (const [s, l] of Object.entries(SPORTS)) if (sportOn(s) && list.some((m) => m.sport === s)) keys.push([s, l]);
+    if (list.some((m) => isFav(m) || isFollowed(m))) keys.push(['fav', '★ Takımlarım']);
+    if (list.some((m) => m.turkish)) keys.push(['turkey', 'Türkiye']);
+    const comps = new Map();
+    for (const m of list) comps.set(m.competition, Math.max(comps.get(m.competition) || 0, m.tier || 0));
+    [...comps.entries()].sort((a, b) => b[1] - a[1]).forEach(([c]) => keys.push([`c:${c}`, c]));
     return keys;
   }
-  const byTab = (t) => (m) => t === 'all' || (t === 'fav' ? isFav(m) || isFollowed(m) : t === 'turkey' ? m.turkish : m.sport === t);
+  function sportKeys(list) {
+    const keys = [['all', 'Tümü']];
+    if (list.some((m) => isFav(m) || isFollowed(m))) keys.push(['fav', '★ Takımlarım']);
+    for (const [s, l] of Object.entries(OTHER)) if (sportOn(s) && list.some((m) => m.sport === s)) keys.push([s, l]);
+    return keys;
+  }
+  const byTab = (t) => (m) => t === 'all' || (t === 'fav' ? isFav(m) || isFollowed(m) : t === 'turkey' ? m.turkish
+    : t.startsWith('c:') ? m.competition === t.slice(2) : m.sport === t);
+  // Tüm haberler (öne çıkanlar + diğerleri) puana göre
+  const allNews = (d) => [...d.highlights, ...d.moreNews].sort((a, b) => (b.score || 0) - (a.score || 0));
 
   function newsList(items) {
     return `<ol class="news">${items.map((n) => `<li>
@@ -122,13 +135,14 @@
 
   // Bugünün özeti: tamamen veriden üretilen birkaç cümle (yorum veya tahmin içermez).
   function summary(d) {
-    const vis = (m) => sportOn(m.sport);
+    const vis = isFoot;
     const today = [...d.matches.live, ...d.matches.upcoming].filter(vis).filter((m) => m.status !== 'postponed' && m.status !== 'canceled');
     const todayOnly = today.filter((m) => dayF.format(new Date(m.start)) === dayF.format(Date.now()));
     const parts = [];
     const leagues = new Set(todayOnly.map((m) => m.competition));
-    if (todayOnly.length) parts.push(`Bugün <b>${leagues.size}</b> lig ve turnuvada <b>${todayOnly.length}</b> karşılaşma var${d.matches.live.length ? `, şu an <b>${d.matches.live.filter(vis).length}</b> maç canlı` : ''}.`);
-    else parts.push('Bugün için listelenen karşılaşma bulunmuyor.');
+    const liveN = d.matches.live.filter(vis).length;
+    if (todayOnly.length) parts.push(`Bugün futbolda <b>${leagues.size}</b> lig ve turnuvada <b>${todayOnly.length}</b> maç var${liveN ? `, şu an <b>${liveN}</b> maç canlı` : ''}.`);
+    else parts.push('Bugün için listelenen futbol maçı bulunmuyor.');
     const fav = today.filter(isFav).sort((a, b) => ts(a) - ts(b))[0];
     if (fav) parts.push(`Takımın: <b>${esc(fav.home.name)} – ${esc(fav.away.name)}</b>, ${esc(when(fav.start))} (${esc(fav.competition)}).`);
     const big = today.filter((m) => m.kind === 'versus' && m.turkish && !isFav(m)).sort((a, b) => b.priority - a.priority || ts(a) - ts(b))[0];
@@ -139,74 +153,95 @@
   }
 
   // ================= Sayfalar =================
+  function buzzCards(d, filter, n) {
+    const byId = new Map(allMatches().map((m) => [m.id, m]));
+    const list = (d.buzz || []).map((b) => ({ ...b, m: byId.get(b.id) })).filter((b) => b.m && filter(b.m)).slice(0, n);
+    if (!list.length) return '';
+    const max = Math.max(1, ...list.map((b) => b.score));
+    return `<div class="buzz">${list.map((b) => {
+      const m = b.m;
+      const st = m.status === 'live' ? `<span class="live">CANLI ${esc(m.statusText || '')}</span>` : m.status === 'post' ? `Bitti · ${esc(when(m.start))}` : esc(when(m.start));
+      const sc = m.status !== 'pre' && m.home.score != null ? `<span class="s">${esc(m.home.score)} – ${esc(m.away.score)}</span>` : '';
+      return `<article class="bz" data-id="${esc(m.id)}">
+        <div class="bz-top"><span>${esc(m.competition)}</span><span>${st}</span></div>
+        <div class="bz-teams"><span>${esc(m.home.name)} – ${esc(m.away.name)}</span>${sc}</div>
+        <div class="meter" aria-hidden="true"><i style="--w:${Math.round((b.score / max) * 100)}%"></i></div>
+        <div class="bz-cnt">${b.mentions} haberde geçiyor${b.both ? ` · ${b.both} haber doğrudan bu maçla ilgili` : ''}</div>
+        <ul class="bz-refs">${b.refs.map((r) => `<li>${ext(r.link, esc(r.title))} <span>${esc(r.source)} · ${ago(r.published)}</span></li>`).join('')}</ul>
+      </article>`;
+    }).join('')}</div>`;
+  }
+  const sub = (t) => `<p class="muted" style="margin:-4px 0 10px;font-size:14px">${t}</p>`;
+
   const PAGE = {
     ana(d) {
-      const vis = (m) => sportOn(m.sport);
       const all = allMatches();
-      const live = d.matches.live.filter(vis).sort((a, b) => rank(b) - rank(a));
-      const mine = all.filter((m) => vis(m) && (isFav(m) || isFollowed(m))).sort((a, b) => (a.status === 'post') - (b.status === 'post') || ts(a) - ts(b));
-      const byId = new Map(all.map((m) => [m.id, m]));
-      const buzz = (d.buzz || []).map((b) => ({ ...b, m: byId.get(b.id) })).filter((b) => b.m && vis(b.m)).slice(0, 5);
-      const max = Math.max(1, ...buzz.map((b) => b.score));
-      const next = d.matches.upcoming.filter((m) => vis(m) && m.status === 'pre' && ts(m) > Date.now()).sort((a, b) => ts(a) - ts(b)).slice(0, 5);
-      const top = d.highlights.filter((n) => n.category === 'other' || sportOn(n.category)).slice(0, 3);
+      const live = d.matches.live.filter(isFoot).sort((a, b) => rank(b) - rank(a));
+      const mine = all.filter((m) => sportOn(m.sport) && (isFav(m) || isFollowed(m))).sort((a, b) => (a.status === 'post') - (b.status === 'post') || ts(a) - ts(b));
+      const next = d.matches.upcoming.filter((m) => isFoot(m) && m.status === 'pre' && ts(m) > Date.now()).sort((a, b) => ts(a) - ts(b)).slice(0, 6);
+      const top = allNews(d).filter(isFoot).slice(0, 3);
+      const others = [...d.matches.live, ...d.matches.upcoming].filter((m) => !isFoot(m) && sportOn(m.sport));
+      const otherLive = others.filter((m) => m.status === 'live').length;
 
-      let h = `<div><h1>Bugün sporda neler var?</h1><p class="lead">${summary(d)}</p></div>`;
+      let h = `<div><h1>Bugün futbolda neler var?</h1><p class="lead">${summary(d)}</p></div>`;
       if (live.length) h += `<div><h2>Şu an canlı</h2>${live.slice(0, 8).map((m) => row(m)).join('')}</div>`;
       h += `<div><h2>Takip ettiklerin <a href="#tercihler">Düzenle</a></h2>${mine.length ? mine.slice(0, 8).map((m) => row(m, { detail: true, countdownOn: true })).join('')
         : '<p class="hint">Henüz favori takım veya takip ettiğin maç yok. <a href="#tercihler">Tercihlerim</a> sayfasından takımlarını seç ya da maç listesinde ☆ işaretine dokun.</p>'}</div>`;
-      if (buzz.length) {
-        h += `<div><h2>Gündemdeki Maçlar</h2><p class="muted" style="margin:-4px 0 10px;font-size:14px">Son 24 saatte haberlerde en çok anılan karşılaşmalar.</p><div class="buzz">${buzz.map((b) => {
-          const m = b.m;
-          const st = m.status === 'live' ? `<span class="live">CANLI ${esc(m.statusText || '')}</span>` : m.status === 'post' ? `Bitti · ${esc(when(m.start))}` : esc(when(m.start));
-          const sc = m.status !== 'pre' && m.home.score != null ? `<span class="s">${esc(m.home.score)} – ${esc(m.away.score)}</span>` : '';
-          return `<article class="bz">
-            <div class="bz-top"><span>${esc(m.competition)}</span><span>${st}</span></div>
-            <div class="bz-teams"><span>${esc(m.home.name)} – ${esc(m.away.name)}</span>${sc}</div>
-            <div class="meter" aria-hidden="true"><i style="--w:${Math.round((b.score / max) * 100)}%"></i></div>
-            <div class="bz-cnt">${b.mentions} haberde geçiyor${b.both ? ` · ${b.both} haber doğrudan bu maçla ilgili` : ''}</div>
-            <ul class="bz-refs">${b.refs.map((r) => `<li>${ext(r.link, esc(r.title))} <span>${esc(r.source)} · ${ago(r.published)}</span></li>`).join('')}</ul>
-          </article>`;
-        }).join('')}</div></div>`;
-      }
+      const bz = buzzCards(d, isFoot, 5);
+      if (bz) h += `<div><h2>Gündemdeki Maçlar</h2>${sub('Son 24 saatte haberlerde en çok anılan futbol maçları.')}${bz}</div>`;
       if (next.length) h += `<div><h2>Sıradaki maçlar <a href="#maclar">Tümü</a></h2>${next.map((m) => row(m, { countdownOn: true })).join('')}</div>`;
       if (top.length) h += `<div><h2>Öne çıkanlar <a href="#haberler">Tümü</a></h2>${newsList(top)}</div>`;
+      if (others.length) h += `<a class="teaser" href="#diger"><span><b>Diğer Sporlar</b>Basketbol, tenis ve diğer branşlarda bugün ${others.length} karşılaşma${otherLive ? `, ${otherLive} canlı` : ''}</span><i aria-hidden="true">→</i></a>`;
       return h;
     },
     maclar(d) {
-      const list = [...d.matches.live, ...d.matches.upcoming].filter((m) => sportOn(m.sport));
-      const t = tabs('maclar', sportKeys(list));
+      const list = [...d.matches.live, ...d.matches.upcoming].filter(isFoot);
+      const t = tabs('maclar', leagueKeys(list));
       const items = list.filter(byTab(state.tab.maclar));
-      return `<div><h1>Bugünün Maçları</h1><p class="muted" style="margin:0">Canlı ve yaklaşan karşılaşmalar. ☆ ile maçı takip et.</p>${t}</div>
-        <div>${items.length ? grouped(items, 'today', { countdownOn: false }) : '<p class="hint">Bu seçimde canlı veya yaklaşan maç yok.</p>'}</div>`;
+      return `<div><h1>Bugünün Maçları</h1><p class="muted" style="margin:0">Canlı ve yaklaşan futbol maçları. ☆ ile maçı takip et.</p>${t}</div>
+        <div>${items.length ? grouped(items, 'today', {}) : '<p class="hint">Bu seçimde canlı veya yaklaşan maç yok.</p>'}</div>`;
     },
     sonuclar(d) {
-      const list = d.matches.results.filter((m) => sportOn(m.sport));
-      const t = tabs('sonuclar', sportKeys(list));
+      const list = d.matches.results.filter(isFoot);
+      const t = tabs('sonuclar', leagueKeys(list));
       const items = list.filter(byTab(state.tab.sonuclar));
-      return `<div><h1>Sonuçlar</h1><p class="muted" style="margin:0">Dün öğleden bu yana tamamlanan karşılaşmalar.</p>${t}</div>
+      return `<div><h1>Sonuçlar</h1><p class="muted" style="margin:0">Dün öğleden bu yana tamamlanan futbol maçları ve golcüler.</p>${t}</div>
         <div>${items.length ? grouped(items, 'res', { detail: true }) : '<p class="hint">Bu seçimde tamamlanan maç yok.</p>'}</div>`;
     },
     haberler(d) {
-      const cats = [['all', 'Tümü'], ['turkey', 'Türkiye'], ...Object.entries(SPORTS).filter(([s]) => sportOn(s) && [...d.highlights, ...d.moreNews].some((n) => n.category === s))];
-      const t = tabs('haberler', cats);
-      const ok = (n) => (n.category === 'other' || sportOn(n.category)) && (state.tab.haberler === 'all' || (state.tab.haberler === 'turkey' ? n.lang === 'tr' : n.category === state.tab.haberler));
-      const top = d.highlights.filter(ok); const more = d.moreNews.filter(ok);
-      return `<div><h1>Haberler</h1><p class="muted" style="margin:0">Son 24 saatin en önemli gelişmeleri, kaynak bağlantılarıyla.</p>${t}</div>
-        <div><h2>Günün öne çıkanları</h2>${top.length ? newsList(top) : '<p class="hint">Bu kategoride öne çıkan haber yok.</p>'}</div>
+      const t = tabs('haberler', [['all', 'Tümü'], ['tr', 'Türkiye'], ['en', 'Dünya']]);
+      const items = allNews(d).filter(isFoot).filter((n) => state.tab.haberler === 'all' || n.lang === state.tab.haberler);
+      const top = items.slice(0, 8); const more = items.slice(8);
+      return `<div><h1>Futbol Haberleri</h1><p class="muted" style="margin:0">Son 24 saatin doğrulanmış gelişmeleri; dedikodu ve söylenti içerikleri alınmaz.</p>${t}</div>
+        <div><h2>Öne çıkanlar</h2>${top.length ? newsList(top) : '<p class="hint">Bu seçimde haber yok.</p>'}</div>
         ${more.length ? `<div><h2>Diğer başlıklar</h2><ul class="heads">${more.map((n) => `<li>${ext(n.link, esc(n.title))}<span>${esc(n.source)} · ${ago(n.published)}</span></li>`).join('')}</ul></div>` : ''}`;
+    },
+    diger(d) {
+      const vis = (m) => !isFoot(m) && sportOn(m.sport);
+      const upcoming = [...d.matches.live, ...d.matches.upcoming].filter(vis);
+      const results = d.matches.results.filter(vis);
+      const t = tabs('diger', sportKeys([...upcoming, ...results]));
+      const f = byTab(state.tab.diger);
+      const cat = state.tab.diger;
+      const news = allNews(d).filter((n) => !isFoot(n) && sportOn(n.category) && (cat === 'all' || cat === 'fav' || n.category === cat)).slice(0, 6);
+      const bz = buzzCards(d, (m) => vis(m) && f(m), 3);
+      const up = upcoming.filter(f); const rs = results.filter(f);
+      return `<div><h1>Diğer Sporlar</h1><p class="muted" style="margin:0">Basketbol, tenis, motor sporları ve diğer branşlar. Göstermek istediklerini <a href="#tercihler" style="color:var(--link)">Tercihlerim</a>'den seç.</p>${t}</div>
+        <div><h2>Canlı ve yaklaşan</h2>${up.length ? grouped(up, 'o-today', {}) : '<p class="hint">Bu seçimde canlı veya yaklaşan karşılaşma yok.</p>'}</div>
+        <div><h2>Sonuçlar</h2>${rs.length ? grouped(rs, 'o-res', { detail: true }) : '<p class="hint">Bu seçimde tamamlanan karşılaşma yok.</p>'}</div>
+        ${bz ? `<div><h2>Gündemde</h2>${sub('Son 24 saatte haberlerde en çok anılanlar.')}${bz}</div>` : ''}
+        ${news.length ? `<div><h2>Haberler</h2>${newsList(news)}</div>` : ''}`;
     },
     tercihler() {
       const sw = (id, label, on, desc = '') => `<label class="sw"><span>${label}${desc ? `<br><small class="muted">${desc}</small>` : ''}</span><input type="checkbox" data-pref="${id}" ${on ? 'checked' : ''}></label>`;
       return `<div><h1>Tercihlerim</h1><p class="muted" style="margin:0">Seçimlerin yalnızca bu tarayıcıda saklanır.</p></div>
-        <div class="pref"><h2>Branşlar</h2><p>Görmek istediğin sporları seç.</p>
-          ${Object.entries(SPORTS).map(([s, l]) => sw(`sport:${s}`, l, sportOn(s))).join('')}</div>
         <div class="pref"><h2>Favori takımlar</h2><p>Seçtiğin takımların maçları ★ ile işaretlenir, listelerde öne çıkar ve ana sayfada gösterilir.</p>
           <input class="search" id="team-q" type="search" placeholder="Takım ara…" value="${esc(state.teamQuery)}" autocomplete="off">
           <div class="chips" id="team-chips">${teamChips()}</div></div>
-        <div class="pref"><h2>Görünüm</h2>
-          ${sw('turkeyFirst', 'Türkiye maçlarını öne çıkar', prefs.turkeyFirst, 'Süper Lig ve Türk takımlarının maçları listelerin başında yer alır.')}
-          ${sw('anim', 'Animasyonlar', prefs.anim, 'Geçiş, canlı nabız ve skor değişimi efektleri.')}</div>
+        <div class="pref"><h2>Diğer Sporlar sayfası</h2><p>Futbol her zaman gösterilir. Diğer Sporlar sayfasında görmek istediğin branşları seç.</p>
+          ${Object.entries(OTHER).map(([k, l]) => sw(`sport:${k}`, l, sportOn(k))).join('')}</div>
+        <div class="pref"><h2>Sıralama</h2>
+          ${sw('turkeyFirst', 'Türkiye maçlarını öne çıkar', prefs.turkeyFirst, 'Süper Lig ve Türk takımlarının maçları listelerin başında yer alır.')}</div>
         <div class="pref"><h2>Sıfırla</h2><p>${prefs.follow.length} takip edilen maç, ${prefs.teams.length} favori takım.</p>
           <button class="btn" type="button" data-reset="follow">Takip edilen maçları temizle</button>
           <button class="btn" type="button" data-reset="all">Tüm tercihleri sıfırla</button></div>`;
@@ -242,7 +277,7 @@
     view.innerHTML = PAGE[state.page](state.data);
     // Skoru değişen maçları kısa süre vurgula
     for (const id of state.changed) view.querySelectorAll(`[data-id="${CSS.escape(id)}"] .s`).forEach((el) => el.classList.add('flash'));
-    if (focus) { view.focus({ preventScroll: true }); window.scrollTo({ top: 0, behavior: prefs.anim ? 'smooth' : 'auto' }); }
+    if (focus) { view.focus({ preventScroll: true }); window.scrollTo({ top: 0, behavior: 'smooth' }); }
     if (state.data) {
       const bad = state.data.sources.filter((s) => !s.ok);
       $('source-status').textContent = bad.length ? `Ulaşılamayan kaynaklar: ${bad.map((s) => s.name).join(', ')}.` : `${state.data.sources.length} veri kaynağının tamamından veri alındı.`;
@@ -338,7 +373,6 @@
   // Geri sayımları her 30 sn'de bir güncelle
   setInterval(() => document.querySelectorAll('.cd[data-start]').forEach((el) => { el.textContent = countdown(el.dataset.start); }), 30e3);
 
-  applyAnim();
   $('today').textContent = longDate.format(new Date());
   route();
   load();

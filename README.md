@@ -52,11 +52,15 @@ Tek dosyalık uygulama, adres çubuğundaki `#` ile sayfa sayfa gezilir (mobilde
 
 | Sayfa | İçerik |
 |---|---|
-| `#ana` Ana Sayfa | Veriden üretilen günün özeti, şu an canlı maçlar, takip ettiklerin, **Gündemdeki Maçlar**, sıradaki maçlar (geri sayımlı), ilk 3 haber |
-| `#maclar` Maçlar | Canlı ve yaklaşan maçlar; branş / Türkiye / ★ Takımlarım sekmeleri; ☆ ile maç takibi |
-| `#sonuclar` Sonuçlar | Tamamlanan maçlar, golcüler / en skorerler / set skorları |
-| `#haberler` Haberler | Öne çıkanlar + diğer başlıklar, kategori sekmeleri |
-| `#tercihler` Tercihlerim | Branş seçimi, favori takımlar (aramalı), Türkiye önceliği, animasyon aç/kapa, sıfırlama |
+| `#ana` Ana Sayfa | Futbol odaklı: veriden üretilen günün özeti, canlı maçlar, takip ettiklerin, **Gündemdeki Maçlar**, sıradaki maçlar (geri sayımlı), ilk 3 haber, Diğer Sporlar bağlantısı |
+| `#maclar` Maçlar | Canlı ve yaklaşan futbol maçları; Türkiye / ★ Takımlarım / lig sekmeleri; ☆ ile maç takibi |
+| `#sonuclar` Sonuçlar | Tamamlanan futbol maçları ve golcüler |
+| `#haberler` Haberler | Futbol haberleri (Türkiye / Dünya) |
+| `#diger` Diğer Sporlar | Basketbol, tenis, motor sporları, UFC: canlı/yaklaşan, sonuçlar, gündem ve haberler |
+| `#tercihler` Tercihlerim | Favori takımlar (aramalı), Diğer Sporlar'da gösterilecek branşlar, Türkiye önceliği, sıfırlama |
+
+Uygulama futbol odaklıdır; diğer branşlar bilinçli olarak ayrı sayfada ve daha geri planda tutulur.
+Dedikodu / söylenti içerikleri (ör. "gossip", "dedikodu") haber akışına alınmaz.
 
 Tercihler yalnızca ziyaretçinin tarayıcısında (`localStorage`) saklanır; sunucuya gönderilmez.
 
@@ -64,8 +68,8 @@ Tercihler yalnızca ziyaretçinin tarayıcısında (`localStorage`) saklanır; s
 geçtiği haber maçla doğrudan ilgili kabul edilir ve 3 kat ağırlık alır. Kartta haber sayısı ve ilk 3 haberin bağlantısı gösterilir.
 Bu bir anket veya tahmin değil, gerçek haber sayımıdır.
 
-**Animasyonlar:** sayfa geçişinde yumuşak belirme, canlı maçta nabız noktası, skor değiştiğinde kısa vurgu, takip yıldızında
-"pop", gündem çubuklarının dolması. `prefers-reduced-motion` açıkken ve Tercihlerim'den kapatıldığında devre dışıdır.
+**Efektler (kalıcı):** sayfa geçişinde yumuşak belirme, canlı maçta nabız noktası, skor değiştiğinde kısa vurgu, takip yıldızında
+"pop", gündem çubuklarının dolması. Yalnızca ziyaretçinin cihazında "hareketi azalt" erişilebilirlik ayarı açıksa devre dışı kalır.
 
 ## Bölümler ve kurallar
 
