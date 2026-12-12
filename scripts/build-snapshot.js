@@ -23,7 +23,7 @@ window.fetch = async (u) => { if (String(u).startsWith('/api/bulletin')) return 
   html = html
     .replace('<link rel="stylesheet" href="/styles.css">', `<style>${read('styles.css')}\n#refresh{display:none}</style>`)
     .replace('  <script src="/app.js" defer></script>\n', '')
-    .replace('<title>Günün Spor Bülteni</title>', '<title>Günün Spor Bülteni</title>\n  <meta name="claude:search" content="Koyu temalı, sade günlük spor bülteni: Türkiye ve dünyadan günün maçları, sonuçlar ve öne çıkan spor haberleri tek sütunda liste olarak gösterilir. Futbol, basketbol, tenis ve diğer branşlar sekmelerle süzülür. Skor listesi ve haber özeti sayfası.">')
+    .replace('<title>Günün Spor Bülteni</title>', '<title>Günün Spor Bülteni</title>\n  <meta name="claude:search" content="Koyu temalı, sade ve çok sayfalı günlük spor bülteni: ana sayfa özeti, haberlerde en çok anılan gündemdeki maçlar, bugünün maçları, sonuçlar ve haberler. Ziyaretçi branş ve favori takım seçer, maçları yıldızla takip eder. Mobilde alt sekme çubuğu olan bir skor ve haber uygulaması.">')
     .replace('<div id="alerts" role="status"></div>', `${banner}\n    <div id="alerts" role="status"></div>`)
     .replace('</body>', `<script>{\n${shim}\n${js}\n}</script>\n</body>`);
   fs.writeFileSync(path.join(root, 'dist', 'index.html'), html);

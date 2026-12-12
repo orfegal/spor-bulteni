@@ -46,6 +46,27 @@ tarayıcı (public/)  ──GET /api/bulletin──▶  server.js  ──▶ lib
 | Basketbol Süper Ligi, Türkiye voleybol ligi | TheSportsDB | **Yalnızca `THESPORTSDB_KEY` (premium) tanımlıysa.** Ücretsiz anahtar lig başına 1 maç döndürdüğü için yanıltıcı olur; bu yüzden varsayılan kapalı. |
 | Haberler | Anadolu Ajansı Spor RSS, TRT Haber Spor RSS, BBC Sport RSS (genel + futbol) | Yayın tarihi olmayan veya 24 saatten eski haberler elenir. |
 
+## Sayfalar
+
+Tek dosyalık uygulama, adres çubuğundaki `#` ile sayfa sayfa gezilir (mobilde alt sekme çubuğu):
+
+| Sayfa | İçerik |
+|---|---|
+| `#ana` Ana Sayfa | Veriden üretilen günün özeti, şu an canlı maçlar, takip ettiklerin, **Gündemdeki Maçlar**, sıradaki maçlar (geri sayımlı), ilk 3 haber |
+| `#maclar` Maçlar | Canlı ve yaklaşan maçlar; branş / Türkiye / ★ Takımlarım sekmeleri; ☆ ile maç takibi |
+| `#sonuclar` Sonuçlar | Tamamlanan maçlar, golcüler / en skorerler / set skorları |
+| `#haberler` Haberler | Öne çıkanlar + diğer başlıklar, kategori sekmeleri |
+| `#tercihler` Tercihlerim | Branş seçimi, favori takımlar (aramalı), Türkiye önceliği, animasyon aç/kapa, sıfırlama |
+
+Tercihler yalnızca ziyaretçinin tarayıcısında (`localStorage`) saklanır; sunucuya gönderilmez.
+
+**Gündemdeki Maçlar:** Bir maçın son 24 saatteki haberlerde (AA, TRT, BBC) kaç kez anıldığı sayılır; iki takımın birlikte
+geçtiği haber maçla doğrudan ilgili kabul edilir ve 3 kat ağırlık alır. Kartta haber sayısı ve ilk 3 haberin bağlantısı gösterilir.
+Bu bir anket veya tahmin değil, gerçek haber sayımıdır.
+
+**Animasyonlar:** sayfa geçişinde yumuşak belirme, canlı maçta nabız noktası, skor değiştiğinde kısa vurgu, takip yıldızında
+"pop", gündem çubuklarının dolması. `prefers-reduced-motion` açıkken ve Tercihlerim'den kapatıldığında devre dışıdır.
+
 ## Bölümler ve kurallar
 
 - **Bugünün Maçları:** canlı maçlar ve şu andan ertesi gün 08:00'e (TSİ) kadar başlayacak maçlar (gece NBA maçları dahil).
@@ -66,6 +87,12 @@ tarayıcı (public/)  ──GET /api/bulletin──▶  server.js  ──▶ lib
 - ESPN'in Türkiye 1. Lig akışı test sırasında boş döndü; kapsamı sınırlı olabilir.
 - Öne çıkanlar seçimi anahtar kelime ve yenilik puanına dayanır, editoryal bir seçim değildir. BBC haberleri İngilizce gösterilir (EN etiketi).
 - TheSportsDB adaptörü premium anahtarla test edilmemiştir.
+
+## GitHub Pages ile yayın (sunucusuz)
+
+`.github/workflows/pages.yml` her 30 dakikada bir `node scripts/build-site.js` çalıştırır; gerçek veriyi çekip `site/` klasörüne
+statik siteyi (`data.json` dahil) üretir ve GitHub Pages'e yayınlar. Gerekli ayarlar: depo **Public** olmalı ve
+Settings → Pages → Source = **GitHub Actions** seçilmeli.
 
 ## Yayına alma
 
