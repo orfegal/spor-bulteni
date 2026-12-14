@@ -80,7 +80,7 @@
     }
     const cd = countdownOn && m.status === 'pre' ? ` <span class="cd" data-start="${esc(m.start)}">${countdown(m.start)}</span>` : '';
     const fl = isFollowed(m);
-    return `<div class="row${isFav(m) ? ' fav' : ''}" data-id="${esc(m.id)}">
+    return `<div class="row${isFav(m) ? ' fav' : ''}${m.status === 'live' ? ' is-live' : ''}" data-id="${esc(m.id)}">
       <span class="${cls}">${t}</span>
       <span class="m">${ext(m.link, teams)}${cd}</span>
       <span class="s">${score}</span>
@@ -189,7 +189,13 @@
       const others = [...d.matches.live, ...d.matches.upcoming].filter((m) => !isFoot(m) && sportOn(m.sport));
       const otherLive = others.filter((m) => m.status === 'live').length;
 
-      let h = `<div><h1>Bugün futbolda neler var?</h1><p class="lead">${summary(d)}</p></div>`;
+      const todayCount = [...d.matches.live, ...d.matches.upcoming].filter(isFoot).length;
+      const stat = (n, l, c = '') => `<div class="stat${c}"><b data-n="${n}">${n}</b><span>${l}</span></div>`;
+      let h = `<section class="hero"><div class="pitch" aria-hidden="true"></div>
+        <p class="kicker">${esc(longDate.format(new Date(d.generatedAt)))}</p>
+        <h1>Bugün futbolda neler var?</h1><p class="lead">${summary(d)}</p>
+        <div class="stats">${live.length ? stat(live.length, 'Canlı', ' live') : ''}${stat(todayCount, 'Bugünkü maç')}${stat(d.matches.results.filter(isFoot).length, 'Sonuç')}${stat(allNews(d).filter(isFoot).length, 'Haber')}</div>
+      </section>`;
       if (live.length) h += `<div><h2>Şu an canlı</h2>${live.slice(0, 8).map((m) => row(m)).join('')}</div>`;
       h += `<div><h2>Takip ettiklerin <a href="#tercihler">Düzenle</a></h2>${mine.length ? mine.slice(0, 8).map((m) => row(m, { detail: true, countdownOn: true })).join('')
         : '<p class="hint">Henüz favori takım veya takip ettiğin maç yok. <a href="#tercihler">Tercihlerim</a> sayfasından takımlarını seç ya da maç listesinde ☆ işaretine dokun.</p>'}</div>`;
@@ -278,9 +284,16 @@
   function render(focus) {
     const nav = document.querySelectorAll('#nav a');
     nav.forEach((a) => { if (a.dataset.page === state.page) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
+    moveInd();
     const view = $('view');
     if (!state.data && state.page !== 'tercihler') { view.innerHTML = '<p class="muted">Yükleniyor…</p>'; return; }
     view.innerHTML = PAGE[state.page](state.data);
+    if (focus) {
+      view.classList.remove('enter'); void view.offsetWidth; view.classList.add('enter');
+      clearTimeout(state.enterT); state.enterT = setTimeout(() => view.classList.remove('enter'), 1400);
+      view.querySelectorAll('.row, .bz, .news li').forEach((el, i) => el.style.setProperty('--i', String(Math.min(i, 14))));
+      countUp(view);
+    }
     view.querySelectorAll('.meter i[data-w]').forEach((el) => el.style.setProperty('--w', `${Math.min(100, Math.max(0, Number(el.dataset.w) || 0))}%`));
     // Skoru değişen maçları kısa süre vurgula
     for (const id of state.changed) view.querySelectorAll(`[data-id="${CSS.escape(id)}"] .s`).forEach((el) => el.classList.add('flash'));
@@ -290,6 +303,38 @@
       $('source-status').textContent = bad.length ? `Ulaşılamayan kaynaklar: ${bad.map((s) => s.name).join(', ')}.` : `${state.data.sources.length} veri kaynağının tamamından veri alındı.`;
     }
   }
+  // Menüde aktif sayfanın altındaki kayan çizgi
+  function moveInd() {
+    const ind = $('nav-ind'); const a = document.querySelector('#nav a[aria-current="page"]');
+    if (!ind || !a) return;
+    ind.style.setProperty('width', `${a.offsetWidth - 16}px`);
+    ind.style.setProperty('transform', `translateX(${a.offsetLeft + 8}px)`);
+  }
+  // Tabela sayaçları: 0'dan hedef sayıya
+  const reduce = window.matchMedia('(prefers-reduced-motion: reduce)');
+  function countUp(root) {
+    if (reduce.matches) return;
+    root.querySelectorAll('[data-n]').forEach((el) => {
+      const n = Number(el.dataset.n) || 0; const t0 = performance.now(); const dur = 900;
+      const step = (t) => { const k = Math.min(1, (t - t0) / dur); el.textContent = String(Math.round(n * (1 - (1 - k) ** 3))); if (k < 1) requestAnimationFrame(step); };
+      el.textContent = '0'; requestAnimationFrame(step);
+    });
+  }
+  // Üstteki kayan skor şeridi: canlı ve biten futbol maçları
+  function ticker(d) {
+    const el = $('ticker');
+    const pick = [...d.matches.live.filter(isFoot).sort((a, b) => rank(b) - rank(a)),
+      ...d.matches.results.filter(isFoot).sort((a, b) => rank(b) - rank(a))]
+      .filter((m) => m.kind === 'versus' && m.home.score != null).slice(0, 16);
+    if (!pick.length) { el.textContent = ''; return; }
+    const item = (m) => `<span>${m.status === 'live' ? `<span class="tl">${esc(m.statusText || 'CANLI')}</span> ` : `<span class="tc">${esc(m.competition)}</span>`}${esc(m.home.name)} <b>${esc(m.home.score)} – ${esc(m.away.score)}</b> ${esc(m.away.name)}</span>`;
+    const one = pick.map(item).join('');
+    el.innerHTML = `<div class="ticker-track"><span class="ticker-set">${one}</span><span class="ticker-set" aria-hidden="true">${one}</span></div>`;
+    el.firstChild.style.setProperty('--dur', `${Math.max(30, pick.length * 6)}s`);
+  }
+  window.addEventListener('resize', moveInd);
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(moveInd);
+
   function route() {
     const p = location.hash.slice(1);
     state.page = PAGES.includes(p) ? p : 'ana';
@@ -320,10 +365,11 @@
       const all = [...d.matches.live, ...d.matches.upcoming, ...d.matches.results];
       state.changed = new Set(state.data ? all.filter((m) => state.prevScores.has(m.id) && state.prevScores.get(m.id) !== scoreKey(m)).map((m) => m.id) : []);
       state.prevScores = new Map(all.map((m) => [m.id, scoreKey(m)]));
+      const first = !state.data;
       state.data = d; wait = d.refreshInSec || 300;
       $('updated').textContent = `Güncellendi ${hm.format(new Date(d.generatedAt))}`;
       $('today').textContent = longDate.format(new Date(d.generatedAt));
-      render(false); alerts(d, null);
+      render(first); alerts(d, null); ticker(d);
     } catch (e) {
       alerts(state.data, e.message);
       if (!state.data) { $('view').innerHTML = '<p class="hint">Veri alınamadı. Yenile düğmesiyle tekrar dene.</p>'; $('updated').textContent = 'Veri alınamadı'; }

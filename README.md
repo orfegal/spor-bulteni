@@ -68,8 +68,21 @@ Tercihler yalnızca ziyaretçinin tarayıcısında (`localStorage`) saklanır; s
 geçtiği haber maçla doğrudan ilgili kabul edilir ve 3 kat ağırlık alır. Kartta haber sayısı ve ilk 3 haberin bağlantısı gösterilir.
 Bu bir anket veya tahmin değil, gerçek haber sayımıdır.
 
-**Efektler (kalıcı):** sayfa geçişinde yumuşak belirme, canlı maçta nabız noktası, skor değiştiğinde kısa vurgu, takip yıldızında
-"pop", gündem çubuklarının dolması. Yalnızca ziyaretçinin cihazında "hareketi azalt" erişilebilirlik ayarı açıksa devre dışı kalır.
+**Tasarım:** "gece maçı" teması: koyu çim yeşili zemin, tebeşir beyazı saha çizgileri, canlı için kırmızı, takip için sarı vurgu.
+Başlıklarda skor tabelası havasında dar yazı tipi Barlow Condensed kullanılır. Yazı tipi siteyle birlikte sunulur
+(`public/fonts`, SIL Open Font License 1.1), dışarıdan yüklenmez, bu yüzden CSP gevşetilmez.
+
+**Efektler (kalıcı):**
+- Ana sayfada CSS ile çizilmiş saha (orta çizgi, orta yuvarlak, ceza sahası) ve üzerinden geçen ışık süzmesi.
+- 0'dan sayan tabela sayaçları.
+- Üst bantta kayan skor şeridi (canlı ve biten maçlar; fareyle üzerine gelince durur).
+- Menüde aktif sayfanın altında kayan sarı çizgi.
+- Canlı maç satırında akan kırmızı ışık ve parlayan skor kutusu.
+- Skor değiştiğinde tabela gibi dönme.
+- Gündem kartlarında üzerine gelince yükselme ve sıra numarasının yanması; dolan, parlayan gündem çubukları.
+- Sayfa geçişinde satırların sırayla belirmesi; takip yıldızında "pop".
+
+Efektler yalnızca ziyaretçinin cihazında "hareketi azalt" erişilebilirlik ayarı açıksa devre dışı kalır.
 
 ## Bölümler ve kurallar
 

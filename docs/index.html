@@ -2,14 +2,14 @@
 <html lang="tr" data-src="data.json">
 <head>
   <meta charset="utf-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'; upgrade-insecure-requests">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'; upgrade-insecure-requests">
   <meta name="referrer" content="strict-origin-when-cross-origin">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark">
-  <meta name="theme-color" content="#0e0f11">
+  <meta name="theme-color" content="#07120d">
   <title>Günün Spor Bülteni</title>
   <meta name="description" content="Türkiye ve dünyadan günün maçları, gündemdeki karşılaşmalar, sonuçlar ve öne çıkan spor haberleri.">
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2318191c'/%3E%3Ccircle cx='16' cy='16' r='9' fill='none' stroke='%23e8eaed' stroke-width='2.5'/%3E%3C/svg%3E">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2312321f'/%3E%3Ccircle cx='16' cy='16' r='8' fill='none' stroke='%23fff' stroke-width='2.2'/%3E%3Cpath d='M16 0v32' stroke='%23fff' stroke-width='2.2'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="styles.css">
   <script src="app.js" defer></script>
 </head>
@@ -31,6 +31,7 @@
       </div>
     </div>
     <nav class="nav" id="nav" aria-label="Sayfalar">
+      <span class="nav-ind" id="nav-ind" aria-hidden="true"></span>
       <a href="#ana" data-page="ana"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11 12 4l8 7v9h-5v-6H9v6H4z"/></svg><span class="long">Ana Sayfa</span><span class="short">Ana</span></a>
       <a href="#maclar" data-page="maclar"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/></svg><span>Maçlar</span></a>
       <a href="#sonuclar" data-page="sonuclar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4 10-10"/></svg><span>Sonuçlar</span></a>
@@ -38,6 +39,7 @@
       <a href="#diger" data-page="diger"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M4.5 9.5c4 1 11 1 15 0M4.5 14.5c4-1 11-1 15 0M12 4c-2.5 4-2.5 12 0 16"/></svg><span class="long">Diğer Sporlar</span><span class="short">Diğer</span></a>
       <a href="#tercihler" data-page="tercihler"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg><span class="long">Tercihlerim</span><span class="short">Tercihler</span></a>
     </nav>
+    <div class="ticker" id="ticker" aria-label="Skor şeridi"></div>
   </header>
 
   <main class="page">
@@ -47,6 +49,7 @@
 
   <footer class="foot">
     <p>Kaynaklar: ESPN, EuroLeague, Anadolu Ajansı, TRT Haber, BBC Sport. Her başlık kendi kaynağına bağlanır. Saatler Türkiye saatidir.</p>
+    <p>Yazı tipi: Barlow Condensed (SIL Open Font License 1.1).</p>
     <p id="source-status"></p>
   </footer>
 </body>

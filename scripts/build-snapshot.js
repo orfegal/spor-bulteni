@@ -15,13 +15,15 @@ buildBulletin().then((data) => {
   const stamp = new Intl.DateTimeFormat('tr-TR', { timeZone: 'Europe/Istanbul', dateStyle: 'long', timeStyle: 'short' }).format(gen);
 
   let html = read('index.html');
+  // Yazı tipleri tek dosyalık anlık görüntüye data: adresi olarak gömülür.
+  const css = read('styles.css').replace(/url\(fonts\/([\w.-]+\.woff2)\)/g, (_, f) => `url(data:font/woff2;base64,${fs.readFileSync(path.join(root, 'public', 'fonts', f)).toString('base64')})`);
   const js = read('app.js');
   const shim = `const SNAP = ${json};
 window.fetch = async (u) => { if (String(u).startsWith('/api/bulletin')) return { ok: true, json: async () => SNAP }; throw new Error('Anlık görüntüde ağ erişimi yok'); };
 `;
   const banner = `<p class="note" role="note">Bu sayfa ${stamp} (TSİ) itibarıyla gerçek kaynaklardan alınan verilerle hazırlandı; kendiliğinden güncellenmez.</p>`;
   html = html
-    .replace('<link rel="stylesheet" href="/styles.css">', `<style>${read('styles.css')}\n#refresh{display:none}</style>`)
+    .replace('<link rel="stylesheet" href="/styles.css">', () => `<style>${css}\n#refresh{display:none}</style>`)
     .replace('  <script src="/app.js" defer></script>\n', '')
     .replace('<title>Günün Spor Bülteni</title>', '<title>Günün Spor Bülteni</title>\n  <meta name="claude:search" content="Koyu temalı, sade ve çok sayfalı günlük spor bülteni: ana sayfa özeti, haberlerde en çok anılan gündemdeki maçlar, bugünün maçları, sonuçlar ve haberler. Ziyaretçi branş ve favori takım seçer, maçları yıldızla takip eder. Mobilde alt sekme çubuğu olan bir skor ve haber uygulaması.">')
     .replace('<div id="alerts" role="status"></div>', `${banner}\n    <div id="alerts" role="status"></div>`)
