@@ -30,6 +30,9 @@
   const f = (o) => new Intl.DateTimeFormat('tr-TR', { timeZone: TZ, ...o });
   const hm = f({ hour: '2-digit', minute: '2-digit' });
   const dayF = f({ year: 'numeric', month: '2-digit', day: '2-digit' });
+  const wdF = f({ weekday: 'short' });
+  const dmF = f({ day: 'numeric', month: 'short' });
+  const wdDay = (d) => `${wdF.format(d)} ${dmF.format(d)}`;
   const longDate = f({ weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
   const ts = (m) => Date.parse(m.start);
   // Türkiye saatine göre parçalar (saat ve günün yorumu için)
@@ -42,6 +45,7 @@
     if (k === dayF.format(now)) return hm.format(d);
     if (k === dayF.format(now - 864e5)) return `Dün ${hm.format(d)}`;
     if (k === dayF.format(now + 864e5)) return `Yarın ${hm.format(d)}`;
+    if (d.getTime() > now && d.getTime() - now < 7 * 864e5) return `${wdF.format(d)} ${hm.format(d)}`;
     return f({ day: 'numeric', month: 'short' }).format(d);
   }
   function ago(ms) { const m = Math.round((Date.now() - ms) / 6e4); return m < 60 ? `${Math.max(m, 1)} dk önce` : `${Math.floor(m / 60)} sa önce`; }
@@ -49,6 +53,7 @@
     const m = Math.round((Date.parse(iso) - Date.now()) / 6e4);
     if (m <= 0) return 'başlamak üzere';
     if (m < 60) return `${m} dk sonra`;
+    if (m >= 1440) return ''; // bir günden uzaksa saat sütunundaki gün yeterli
     return `${Math.floor(m / 60)} sa ${m % 60} dk sonra`;
   }
 
@@ -91,7 +96,7 @@
   const state = { data: null, page: 'ana', tab: {}, open: new Set(), timer: null, busy: false, prevScores: new Map(), changed: new Set(), teamQuery: '', notes: new Set(), wMatches: true };
 
   // ================= Veri yardımcıları =================
-  const allMatches = () => (state.data ? [...state.data.matches.live, ...state.data.matches.upcoming, ...state.data.matches.results] : []);
+  const allMatches = () => (state.data ? [...state.data.matches.live, ...state.data.matches.upcoming, ...state.data.matches.results, ...(state.data.matches.later || [])] : []);
   const sportOn = (s) => s === 'football' || prefs.sports[s] !== false;
   const isFav = (m) => m.kind === 'versus' && (prefs.teams.includes(m.home.fullName) || prefs.teams.includes(m.away.fullName));
   const isFollowed = (m) => prefs.follow.includes(m.id);
@@ -153,8 +158,24 @@
   function tabs(page, keys) {
     const cur = state.tab[page] && keys.some(([k]) => k === state.tab[page]) ? state.tab[page] : 'all';
     state.tab[page] = cur;
-    return `<div class="tabs" role="group" aria-label="Filtre">${keys.map(([k, l]) => `<button type="button" data-tab="${page}:${k}" aria-pressed="${cur === k}">${l}</button>`).join('')}</div>`;
+    return `<div class="tabs" role="group" aria-label="Filtre">${keys.map(([k, l]) => `<button type="button" data-tab="${page}:${esc(k)}" aria-pressed="${cur === k}">${esc(l)}</button>`).join('')}</div>`;
   }
+  // Gün sekmeleri (Bugün, Yarın, Cmt 20 …): yaklaşan futbol maçları için; seçim Ana ve Maçlar'da ortaktır
+  const dayKey = (m) => trYmd(ts(m));
+  function upcomingFoot(d) {
+    const now = Date.now();
+    return [...d.matches.upcoming, ...(d.matches.later || [])].filter((m) => isFoot(m) && (m.status !== 'pre' || ts(m) > now - 3 * 36e5));
+  }
+  function dayTabs(list, withAll) {
+    const now = Date.now(); const today = trYmd(now); const tom = trYmd(now + 864e5);
+    const first = new Map();
+    for (const m of [...list].sort((a, b) => ts(a) - ts(b))) if (!first.has(dayKey(m))) first.set(dayKey(m), m);
+    const keys = [...first.keys()].sort().map((k) => [k, k === today ? 'Bugün' : k === tom ? 'Yarın' : wdDay(new Date(first.get(k).start))]);
+    if (withAll && keys.length > 1) keys.push(['all', 'Tüm günler']);
+    if (keys.length && !keys.some(([k]) => k === state.tab.gun)) state.tab.gun = keys[0][0];
+    return keys.length > 1 ? tabs('gun', keys) : '';
+  }
+  const byDay = (m) => !state.tab.gun || state.tab.gun === 'all' || dayKey(m) === state.tab.gun;
   // Futbol sekmeleri: Tümü / ★ Takımlarım / Türkiye / ligler (öncelik sırasıyla)
   function leagueKeys(list) {
     const keys = [['all', 'Tümü']];
@@ -354,7 +375,9 @@
       const all = allMatches();
       const live = d.matches.live.filter(isFoot).sort((a, b) => rank(b) - rank(a));
       const mine = all.filter((m) => sportOn(m.sport) && (isFav(m) || isFollowed(m))).sort((a, b) => (a.status === 'post') - (b.status === 'post') || ts(a) - ts(b));
-      const next = d.matches.upcoming.filter((m) => isFoot(m) && m.status === 'pre' && ts(m) > Date.now()).sort((a, b) => ts(a) - ts(b)).slice(0, 6);
+      const soonAll = upcomingFoot(d).filter((m) => m.status === 'pre' && ts(m) > Date.now());
+      const nextTabs = dayTabs(soonAll, false);
+      const next = soonAll.filter(byDay).sort((a, b) => ts(a) - ts(b)).slice(0, 6);
       const top = allNews(d).filter(isFoot).slice(0, 3);
       const others = [...d.matches.live, ...d.matches.upcoming].filter((m) => !isFoot(m) && sportOn(m.sport));
       const otherLive = others.filter((m) => m.status === 'live').length;
@@ -365,7 +388,7 @@
       if (live.length) h += `<div><h2><span class="ldot" aria-hidden="true"></span>Canlı <a href="#canli">Tümü</a></h2>${live.slice(0, 8).map((m) => row(m)).join('')}</div>`;
       h += `<div><h2>Favorilerim <a href="#tercihler">Düzenle</a></h2>${mine.length ? mine.slice(0, 8).map((m) => row(m, { detail: true, countdownOn: true })).join('')
         : '<p class="hint">Favori yok. ☆ ile ekle.</p>'}</div>`;
-      if (next.length) h += `<div><h2>Sıradaki <a href="#maclar">Tümü</a></h2>${next.map((m) => row(m, { countdownOn: true })).join('')}</div>`;
+      if (next.length) h += `<div><h2>Sıradaki <a href="#maclar">Tümü</a></h2>${nextTabs}${next.map((m) => row(m, { countdownOn: true })).join('')}</div>`;
       const bz = buzzCards(d, isFoot, 3);
       if (bz || top.length) h += `<div><h2>Gündem <a href="#haberler">Tümü</a></h2>${bz}${top.length ? newsList(top) : ''}</div>`;
       if (others.length) h += `<a class="teaser" href="#diger"><span><b>Diğer Sporlar</b>Bugün ${others.length} karşılaşma${otherLive ? `, ${otherLive} canlı` : ''}</span><i aria-hidden="true">→</i></a>`;
@@ -385,10 +408,12 @@
         ${!foot.length && soon.length ? `<div><h2>Sıradaki</h2>${soon.map((m) => row(m, { countdownOn: true })).join('')}</div>` : ''}`;
     },
     maclar(d) {
-      const list = d.matches.upcoming.filter(isFoot);
+      const all = upcomingFoot(d);
+      const dt = dayTabs(all, true);
+      const list = all.filter(byDay);
       const t = tabs('maclar', leagueKeys(list));
       const items = list.filter(byTab(state.tab.maclar));
-      return `<div><h1>Maçlar</h1>${t}</div>
+      return `<div><h1>Maçlar</h1>${dt}${t}</div>
         <div>${items.length ? grouped(items, 'today', {}) : '<p class="hint">Maç yok.</p>'}</div>`;
     },
     sonuclar(d) {
@@ -839,7 +864,7 @@
   // ================= Olaylar =================
   document.addEventListener('click', (e) => {
     const t = e.target.closest('[data-tab]');
-    if (t) { const [p, k] = t.dataset.tab.split(':'); state.tab[p] = k; render(false); return; }
+    if (t) { const v = t.dataset.tab; const i = v.indexOf(':'); state.tab[v.slice(0, i)] = v.slice(i + 1); render(false); return; }
     const nt = e.target.closest('[data-note]');
     if (nt) {
       const id = nt.dataset.note; if (state.notes.has(id)) state.notes.delete(id); else state.notes.add(id);

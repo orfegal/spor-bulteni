@@ -78,6 +78,10 @@ Puan durumu ESPN'in `standings` uç noktasından gelir (30 dk önbellek).
 yalnızca bu tarayıcıda, `localStorage`'da, yalnızca bugünün kayıtları), 🇹🇷 Bugün TR maçları (Türk takımlarının bugünkü maçları, futbol önce)
 ve ✓ Sonuçlarım (favori ve ☆ maçların son 36 saatteki sonuçları). Widget'ta sayaçlar kalır.
 
+**Gün seçimi:** Maçlar sayfasında ve Ana › Sıradaki'de gün düğmeleri var (Bugün, Yarın, Cmt 19 Ara … ve Maçlar'da "Tüm günler").
+Futbol maçları bugün dahil 7 gün ileriye kadar alınır (`matches.later`); ESPN tarih aralığı kabul etmediği için lig başına ay sorgusu
+(`dates=YYYYMM`, 30 dk önbellek) kullanılır. İleri günlerdeki maçlar da karşılaştırma tablosu ve "veriye göre" notuyla gelir.
+
 **Günün Yorumu özeti:** Kartların üstünde tek paragraf: bugünkü futbol maçı sayısı, önce Türk takımlarının maçları (saat/durum/skor,
 lig ve "veriye göre" sonucu), sonra öne çıkan diğer maçlar. Yalnızca verideki bilgilerden kurulur; canlı skorla birlikte güncellenir.
 Maç kartlarındaki takım karşılaştırması tablo halindedir (sıra, puan, son 5 maç; önde olan ▲).
