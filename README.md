@@ -89,7 +89,7 @@ tarayıcıda saklanır. Giriş bölümü her temada koyu kalır.
 
 **Canlı skor:** Maç listesi (`data.json`) GitHub Actions'ta derlenir. Canlı (ya da başlama saati son 4 saat içinde geçmiş) maç varken
 tarayıcı skorları 15 saniyede bir doğrudan kaynaktan çeker: futbol, NBA ve tenis için ESPN, EuroLeague/EuroCup için EuroLeague API
-(ikisi de tarayıcı isteklerine izin verir; anahtar gerekmez). Skor, dakika, set, goller, durum (başladı/bitti), liste ve kayan şerit
+(ikisi de tarayıcı isteklerine izin verir; anahtar gerekmez). Skor, dakika, set, goller, durum (başladı/bitti; EuroLeague'de skor maç bitince), liste ve kayan şerit
 güncellenir; alt bilgide "Canlı skor SS:DD" yazar. Yeni `data.json` daha eski skor getirirse tarayıcıdaki canlı skor korunur.
 Liste 45 dakikadan eskiyse sayfanın üstünde "Maç listesi SS:DD'de güncellendi. Canlı skorlar anlık." uyarısı çıkar.
 
@@ -149,7 +149,7 @@ Efektler yalnızca ziyaretçinin cihazında "hareketi azalt" erişilebilirlik ay
 ## Bilinen sınırlar
 
 - ESPN uç noktaları herkese açıktır ancak resmî olarak belgelenmemiştir; yapı değişirse ilgili kaynak "ulaşılamadı" olarak görünür.
-- EuroLeague açık API'si canlı skoru gecikmeli verebilir; skor gelmemişse kart "Başladı · skor bekleniyor" der.
+- EuroLeague açık API'si maç sırasında skor vermez; yalnızca başladığını ve bitince sonucu verir. Kart maç sürerken "Başladı · skor maç sonunda" der.
 - MotoGP, WRC ve boks fikstürü için ücretsiz ve güvenilir bir skor kaynağı bağlı değildir; bunlar yalnızca haberlerde yer alır
   ve "Veri kaynakları" bölümünde açıkça listelenir.
 - ESPN'in Türkiye 1. Lig akışı test sırasında boş döndü; kapsamı sınırlı olabilir.

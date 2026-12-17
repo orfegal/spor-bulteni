@@ -605,7 +605,7 @@
     if (g.played) return { status: 'post', statusText: 'Bitti', hs: String(hs), as: String(as), hw: hs > as, aw: as > hs };
     if (!started) return null;
     const has = hs || as;
-    return { status: 'live', statusText: has ? 'Canlı' : 'Başladı · skor bekleniyor', hs: has ? String(hs) : null, as: has ? String(as) : null, hw: false, aw: false };
+    return { status: 'live', statusText: has ? 'Canlı' : 'Başladı · skor maç sonunda', hs: has ? String(hs) : null, as: has ? String(as) : null, hw: false, aw: false };
   }
   async function pollLive() {
     if (!LIVE_OK || polling || !state.data || (document.hidden && !(prefs.notify && canNotify()))) return;
