@@ -93,7 +93,7 @@
   }
   applyTheme();
 
-  const state = { data: null, page: 'ana', tab: {}, open: new Set(), timer: null, busy: false, prevScores: new Map(), changed: new Set(), teamQuery: '', notes: new Set(), wMatches: true };
+  const state = { data: null, page: 'ana', tab: {}, open: new Set(), timer: null, busy: false, prevScores: new Map(), changed: new Set(), teamQuery: '', notes: new Set(), wMatches: true, acc: new Set() };
 
   // ================= Veri yardımcıları =================
   const allMatches = () => (state.data ? [...state.data.matches.live, ...state.data.matches.upcoming, ...state.data.matches.results, ...(state.data.matches.later || [])] : []);
@@ -413,7 +413,7 @@
       const list = all.filter(byDay);
       const t = tabs('maclar', leagueKeys(list));
       const items = list.filter(byTab(state.tab.maclar));
-      return `<div><h1>Maçlar</h1>${dt}${t}</div>
+      return `<div><h1>Maçlar</h1><p class="pref-lead">Saatler Türkiye saatiyle (TSİ).</p>${dt}${t}</div>
         <div>${items.length ? grouped(items, 'today', {}) : '<p class="hint">Maç yok.</p>'}</div>`;
     },
     sonuclar(d) {
@@ -452,51 +452,63 @@
         ${nc.length ? `<p class="hint">Veri yok: ${esc(nc.map((x) => x.name).join(', '))}.</p>` : ''}`;
     },
     tercihler() {
-      const sw = (id, label, on, desc = '') => `<label class="sw"><span>${label}${desc ? `<br><small class="muted">${desc}</small>` : ''}</span><input type="checkbox" data-pref="${id}" ${on ? 'checked' : ''}></label>`;
-      return `<div><h1>Tercihlerim</h1></div>
-        <div class="pref"><h2>Favori takımlar</h2>
-          <input class="search" id="team-q" type="search" placeholder="Takım ara…" value="${esc(state.teamQuery)}" autocomplete="off">
-          <div class="chips" id="team-chips">${teamChips()}</div></div>
-        <div class="pref"><h2>Diğer Sporlar</h2>
-          ${Object.entries(OTHER).map(([k, l]) => sw(`sport:${k}`, l, sportOn(k))).join('')}</div>
-        <div class="pref"><h2>Bildirim</h2>
-          ${sw('notify', 'Gol bildirimi', prefs.notify, `Gol, başlama ve bitiş. Site bir sekmede açıkken gelir.${!HAS_N ? ' Bu tarayıcıda yalnızca ekranda çıkar.' : Notification.permission === 'denied' ? ' Tarayıcı izni kapalı; ayarlardan aç.' : ''}`)}
-          ${sw('notifyAll', 'Tüm canlı maçlar', prefs.notifyAll, 'Kapalıysa yalnızca favori ve ☆ maçlar.')}</div>
-        <div class="pref"><h2>Sıralama</h2>
-          ${sw('turkeyFirst', 'Türkiye maçları önde', prefs.turkeyFirst)}</div>
-        <div class="pref"><h2>Sıfırla</h2><p>${prefs.follow.length} takip, ${prefs.teams.length} favori takım.</p>
-          <button class="btn" type="button" data-reset="follow">Takipleri temizle</button>
-          <button class="btn" type="button" data-reset="all">Hepsini sıfırla</button></div>
-        <div class="pref"><h2>Tema</h2>
-          <div class="themes" role="radiogroup" aria-label="Tema">${THEMES.map(([id, name, desc]) => `<button class="th" type="button" role="radio" data-theme-set="${id}" aria-checked="${(THEMES.find((x) => x[0] === prefs.themeSel) || THEMES[0])[0] === id}">
-            <span class="pv pv-${id}" aria-hidden="true"><i></i><i></i><i></i></span><b>${name}</b><small>${desc}</small></button>`).join('')}</div></div>
-        <div class="pref" id="widget"><h2>Widget</h2><p>Kodu kendi sitene yapıştır. Tema yukarıdaki seçimdir.</p>
+      const sw = (id, label, on, desc = '') => `<label class="sw"><span>${label}${desc ? `<small>${desc}</small>` : ''}</span><input type="checkbox" data-pref="${id}" ${on ? 'checked' : ''}></label>`;
+      const card = (icon, title, body, cls = '') => `<section class="pref${cls}"><h2><span class="pi" aria-hidden="true">${icon}</span>${title}</h2>${body}</section>`;
+      const nTxt = `${prefs.teams.length} favori takım, ${prefs.follow.length} ☆ maç`;
+      return `<div><h1>Tercihlerim</h1><p class="pref-lead">Seçimlerin yalnızca bu tarayıcıda saklanır.</p></div>
+        ${card('⭐', 'Favori takımlar', `<p>Favori takımların maçları her yerde önce gelir; bildirim ve özet onlara göre çalışır.</p>
+          <input class="search" id="team-q" type="search" placeholder="Takım ara (ör. Galatasaray)" value="${esc(state.teamQuery)}" autocomplete="off">
+          <div id="team-chips">${teamChips()}</div>`, ' pref-teams')}
+        <div class="pref-grid">
+          ${card('🔔', 'Bildirim', `
+            ${sw('notify', 'Gol bildirimi', prefs.notify, `Gol, başlama ve bitiş. Site açıkken gelir.${!HAS_N ? ' Bu tarayıcıda yalnızca ekranda çıkar.' : Notification.permission === 'denied' ? ' Tarayıcı izni kapalı; ayarlardan aç.' : ''}`)}
+            ${sw('notifyAll', 'Tüm canlı maçlar', prefs.notifyAll, 'Kapalıysa yalnızca favori ve ☆ maçlar.')}`)}
+          ${card('🎨', 'Görünüm', `<div class="themes" role="radiogroup" aria-label="Tema">${THEMES.map(([id, name, desc]) => `<button class="th" type="button" role="radio" data-theme-set="${id}" aria-checked="${(THEMES.find((x) => x[0] === prefs.themeSel) || THEMES[0])[0] === id}">
+            <span class="pv pv-${id}" aria-hidden="true"><i></i><i></i><i></i></span><b>${name}</b><small>${desc}</small></button>`).join('')}</div>`)}
+          ${card('🧭', 'İçerik', `
+            ${sw('turkeyFirst', 'Türkiye maçları önde', prefs.turkeyFirst)}
+            <h3 class="pref-sub">Diğer sporlar</h3>
+            ${Object.entries(OTHER).map(([k, l]) => sw(`sport:${k}`, l, sportOn(k))).join('')}`)}
+          ${card('↺', 'Sıfırla', `<p>${nTxt}.</p><div class="pref-btns">
+            <button class="btn" type="button" data-reset="follow">☆ maçları temizle</button>
+            <button class="btn" type="button" data-reset="all">Hepsini sıfırla</button></div>`)}
+        </div>
+        <section class="pref" id="widget"><h2><span class="pi" aria-hidden="true">🧩</span>Widget</h2><p>Kodu kendi sitene yapıştır. Tema, Görünüm'deki seçimdir.</p>
           <label class="sw"><span>Sıradaki maçlar</span><input type="checkbox" data-wopt="maclar" ${state.wMatches ? 'checked' : ''}></label>
           ${SITE ? '' : `<div class="w-prev"><iframe src="${esc(widgetUrl())}" title="Widget önizleme" height="${state.wMatches ? 430 : 260}" loading="lazy"></iframe></div>`}
           <textarea class="w-code" id="w-code" readonly rows="3" aria-label="Widget kodu">${esc(widgetCode())}</textarea>
-          <button class="btn" type="button" data-copy="w-code">Kodu kopyala</button>
-          <a class="btn" href="${esc(widgetUrl())}" target="_blank" rel="noopener">Ayrı pencerede aç ↗</a></div>`;
+          <div class="pref-btns"><button class="btn" type="button" data-copy="w-code">Kodu kopyala</button>
+          <a class="btn" href="${esc(widgetUrl())}" target="_blank" rel="noopener">Ayrı pencerede aç ↗</a></div></section>`;
     },
   };
 
+  // Takım seçimi: seçililer, Türk takımları, diğer ligler kapalı gruplar halinde; aramada düz liste
+  const TR_TEAM_RE = /galatasaray|fenerbah|beşiktaş|trabzon|başakşehir|anadolu efes|tofaş|türk telekom|bahçeşehir|karşıyaka|samsunspor|göztepe|kasımpaşa|konyaspor|alanyaspor|antalyaspor|kayserispor|rizespor|eyüpspor|gaziantep|kocaelispor|gençlerbirliği|karagümrük/i;
   function teamChips() {
     const q = state.teamQuery.trim().toLocaleLowerCase('tr');
-    const byComp = new Map();
+    const byComp = new Map(); const names = new Map(); const tr = new Map(); const sportOf = new Map();
     for (const m of allMatches()) {
-      if (m.kind !== 'versus' || m.sport === 'tennis' || (m.sport === 'other')) continue;
+      if (m.kind !== 'versus' || m.sport === 'tennis' || m.sport === 'other') continue;
+      if (!byComp.has(m.competition)) byComp.set(m.competition, { sport: m.sport, teams: new Map() });
       for (const s of [m.home, m.away]) {
-        if (q && !s.fullName.toLocaleLowerCase('tr').includes(q) && !s.name.toLocaleLowerCase('tr').includes(q)) continue;
-        if (!byComp.has(m.competition)) byComp.set(m.competition, new Map());
-        byComp.get(m.competition).set(s.fullName, s.name);
+        byComp.get(m.competition).teams.set(s.fullName, s.name); names.set(s.fullName, s.name); sportOf.set(s.fullName, m.sport);
+        if ((/^Türkiye/.test(m.competition) && !/1\. Lig/.test(m.competition)) || TR_TEAM_RE.test(s.fullName)) tr.set(s.fullName, s.name);
       }
     }
-    const favs = prefs.teams.length ? `<h3>Seçili</h3>${prefs.teams.map((t) => `<button class="chip" type="button" data-team="${esc(t)}" aria-pressed="true">★ ${esc(t)}</button>`).join('')}` : '';
-    const rest = [...byComp.entries()].map(([c, teams]) => {
-      const chips = [...teams.entries()].filter(([full]) => !prefs.teams.includes(full)).sort((a, b) => a[1].localeCompare(b[1], 'tr'))
-        .map(([full, name]) => `<button class="chip" type="button" data-team="${esc(full)}" aria-pressed="false">${esc(name)}</button>`).join('');
-      return chips ? `<h3>${esc(c)}</h3>${chips}` : '';
-    }).join('');
-    return favs + (rest || (q ? '<p class="muted">Takım bulunamadı.</p>' : ''));
+    // Aynı adlı futbol ve basketbol takımları (Fenerbahçe, Beşiktaş …) karışmasın diye karışık listelerde branş işareti
+    const chip = (full, name, ico = false) => { const on = prefs.teams.includes(full); return `<button class="chip" type="button" data-team="${esc(full)}" aria-pressed="${on}" title="${esc(full)}">${on ? '★ ' : ''}${ico && sportOf.get(full) !== 'football' ? `${ICON[sportOf.get(full)] || ''} ` : ''}${esc(name)}</button>`; };
+    const sorted = (mp) => [...mp.entries()].sort((a, b) => a[1].localeCompare(b[1], 'tr'));
+    const sel = prefs.teams.length ? `<div class="chips sel">${prefs.teams.map((t) => chip(t, names.get(t) || t, true)).join('')}</div>` : '<p class="hint">Henüz favori yok. Aşağıdan takıma dokun.</p>';
+    if (q) {
+      const hit = sorted(names).filter(([full, name]) => full.toLocaleLowerCase('tr').includes(q) || name.toLocaleLowerCase('tr').includes(q));
+      return `${sel}<h3 class="pref-sub">Arama sonucu</h3>${hit.length ? `<div class="chips">${hit.map(([f, n]) => chip(f, n, true)).join('')}</div>` : '<p class="hint">Takım bulunamadı.</p>'}`;
+    }
+    const comps = [...byComp.entries()].sort((a, b) => (b[1].sport === 'football') - (a[1].sport === 'football') || a[0].localeCompare(b[0], 'tr'));
+    return `${sel}
+      ${tr.size ? `<h3 class="pref-sub">🇹🇷 Türk takımları</h3><div class="chips">${sorted(tr).map(([f, n]) => chip(f, n, true)).join('')}</div>` : ''}
+      <h3 class="pref-sub">Tüm ligler</h3>
+      ${comps.map(([c, g]) => `<details class="acc" data-acc="${esc(c)}"${state.acc.has(c) ? ' open' : ''}><summary><span class="ico" aria-hidden="true">${ICON[g.sport] || '🏅'}</span>${esc(c)}<span class="acc-n">${g.teams.size}</span></summary>
+        <div class="chips">${sorted(g.teams).map(([f, n]) => chip(f, n)).join('')}</div></details>`).join('')}`;
   }
 
   // ================= Çizim ve yönlendirme =================
@@ -919,6 +931,10 @@
     if (p.startsWith('sport:')) prefs.sports[p.slice(6)] = e.target.checked; else prefs[p] = e.target.checked;
     savePrefs();
   });
+  document.addEventListener('toggle', (e) => {
+    const k = e.target.dataset && e.target.dataset.acc; if (k == null) return;
+    if (e.target.open) state.acc.add(k); else state.acc.delete(k);
+  }, true);
   document.addEventListener('input', (e) => {
     if (e.target.id === 'team-q') { state.teamQuery = e.target.value; $('team-chips').innerHTML = teamChips(); }
   });

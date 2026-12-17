@@ -389,7 +389,23 @@ h3 .ico { font-size: 15px; }
 
 /* ---------------- Tercihler ---------------- */
 .pref { background: linear-gradient(180deg, var(--bg2), var(--bg0)); border: 1px solid var(--line); border-radius: 18px; padding: 18px; margin-top: 16px; }
-.pref h2 { margin: 0 0 4px; font-size: 22px; }
+.pref h2 { display: flex; align-items: center; justify-content: flex-start; gap: 10px; margin: 0 0 8px; font-size: 22px; }
+.pi { display: inline-grid; place-items: center; width: 34px; height: 34px; border-radius: 10px; background: var(--bg3); border: 1px solid var(--line); font-size: 17px; flex: none; }
+.pref-lead { margin: 4px 0 0; color: var(--muted); font-size: 14px; }
+.pref-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; align-items: start; }
+.pref-grid .pref { margin-top: 16px; }
+.pref-sub { margin: 16px 0 8px; font-size: 13px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); font-weight: 600; }
+.pref-btns { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.sw small { display: block; margin-top: 2px; color: var(--muted); font-size: 12.5px; line-height: 1.35; }
+.chips.sel { padding: 10px; border-radius: 12px; background: rgba(var(--star-rgb),.08); border: 1px dashed rgba(var(--star-rgb),.45); margin-bottom: 4px; }
+.acc { border: 1px solid var(--line); border-radius: 12px; background: var(--bg); margin-top: 8px; overflow: hidden; }
+.acc summary { display: flex; align-items: center; gap: 8px; padding: 11px 14px; cursor: pointer; list-style: none; font-weight: 600; font-size: 15px; }
+.acc summary::-webkit-details-marker { display: none; }
+.acc summary::after { content: "›"; margin-left: 8px; color: var(--muted); font-size: 20px; line-height: 1; transition: transform .25s var(--ease); }
+.acc[open] summary::after { transform: rotate(90deg); }
+.acc-n { margin-left: auto; min-width: 26px; padding: 1px 8px; border-radius: 999px; background: var(--bg3); color: var(--muted); font-size: 12px; font-weight: 600; text-align: center; }
+.acc .chips { padding: 4px 14px 14px; }
+.acc summary:hover { background: var(--bg2); }
 .pref p { margin: 0 0 12px; color: var(--muted); font-size: 14px; }
 .sw { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 11px 0; border-top: 1px solid var(--line2); cursor: pointer; }
 .sw:first-of-type { border-top: 0; }
@@ -401,6 +417,7 @@ h3 .ico { font-size: 15px; }
 .search:focus { border-color: var(--line3); box-shadow: 0 0 0 4px rgba(var(--star-rgb),.2); outline: none; }
 .chips { display: flex; flex-wrap: wrap; gap: 7px; }
 .chips h3 { flex-basis: 100%; margin: 12px 0 2px; }
+#team-chips .hint { margin: 4px 0 0; }
 .btn { background: var(--bg3); border: 1px solid var(--line); border-radius: 12px; padding: 9px 15px; cursor: pointer; margin: 4px 6px 0 0; transition: border-color .2s; }
 .btn:hover { border-color: var(--muted); }
 
