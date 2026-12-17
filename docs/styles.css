@@ -573,3 +573,21 @@ h3 .ico { font-size: 15px; }
 .h3-go { font-size: 16px; line-height: 1; transition: transform .2s var(--ease); }
 .h3-link:hover .h3-go { transform: translateX(3px); }
 .h2-sub { font: 500 13px/1 var(--body); color: var(--faint); }
+/* Maçlar başlığı ve filtre çubuğu */
+.ph { display: flex; align-items: baseline; justify-content: space-between; gap: 6px 14px; flex-wrap: wrap; }
+.ph h1 { margin-bottom: 0; }
+.ph-n { color: var(--faint); font-size: 13.5px; }
+.fbar { margin: 14px 0 6px; padding: 6px 14px; border: 1px solid var(--line); border-radius: 16px; background: var(--bg2); }
+.fl { display: flex; align-items: center; gap: 12px; padding: 8px 0; min-width: 0; }
+.fl + .fl { border-top: 1px solid var(--line2); }
+.fl-l { flex: none; width: 30px; font-size: 12.5px; font-weight: 600; color: var(--faint); }
+.fl .tabs { margin: 0; flex: 1; min-width: 0; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding: 2px; -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent); }
+.fl .tabs::-webkit-scrollbar { display: none; }
+.fl .tabs button { flex: none; white-space: nowrap; }
+.tabs button small { margin-left: 7px; font-size: 11.5px; font-weight: 500; opacity: .7; }
+.tabs.days button { display: flex; flex-direction: column; align-items: center; line-height: 1.15; padding: 7px 14px; border-radius: 12px; min-width: 74px; }
+.tabs.days button small { margin: 2px 0 0; }
+.lnk { all: unset; cursor: pointer; color: var(--link); }
+.lnk:hover { text-decoration: underline; }
+.lnk:focus-visible { outline: 2px solid var(--star); outline-offset: 2px; }
+@media (max-width: 600px) { .fbar { padding: 4px 10px; } .fl { gap: 8px; } .fl-l { width: 24px; font-size: 11.5px; } }
