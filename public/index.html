@@ -8,6 +8,17 @@
   <title>Günün Spor Bülteni</title>
   <meta name="description" content="Türkiye ve dünyadan günün maçları, gündemdeki karşılaşmalar, sonuçlar ve öne çıkan spor haberleri.">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2312321f'/%3E%3Ccircle cx='16' cy='16' r='8' fill='none' stroke='%23fff' stroke-width='2.2'/%3E%3Cpath d='M16 0v32' stroke='%23fff' stroke-width='2.2'/%3E%3C/svg%3E">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Spor Bülteni">
+  <meta property="og:title" content="Günün Spor Bülteni">
+  <meta property="og:description" content="Maçlar, canlı skor ve maç notları.">
+  <meta property="og:url" content="https://orfegal.github.io/spor-bulteni/">
+  <meta property="og:image" content="https://orfegal.github.io/spor-bulteni/og.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Spor Bülteni: maçlar, canlı skor ve maç notları">
+  <meta property="og:locale" content="tr_TR">
+  <meta name="twitter:card" content="summary_large_image">
   <link rel="stylesheet" href="/styles.css">
   <script src="/app.js" defer></script>
 </head>
@@ -43,6 +54,7 @@
   <main class="page">
     <div id="alerts" role="status"></div>
     <div id="view" class="view" tabindex="-1"><p class="muted">Yükleniyor…</p></div>
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
   </main>
 
   <footer class="foot">

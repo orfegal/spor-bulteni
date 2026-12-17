@@ -86,6 +86,22 @@ tarayıcıda saklanır. Giriş bölümü her temada koyu kalır.
 
 **Saat:** Sayfanın en üstünde Türkiye saatini gösteren dijital saat (SS:DD:ss) vardır. Son güncelleme saati alt bilgidedir.
 
+**Canlı skor:** Site 30 dakikada bir derlenir. Canlı (ya da başlama saati geçmiş) futbol ve NBA maçı varken tarayıcı skorları
+30 saniyede bir doğrudan ESPN'den çeker (ESPN tarayıcı isteklerine izin verir; anahtar gerekmez). Skor, dakika, goller, liste ve kayan şerit
+güncellenir; alt bilgide "Canlı skor SS:DD" yazar. Yeni `data.json` daha eski skor getirirse tarayıcıdaki canlı skor korunur.
+
+**Maç ayrıntısı:** Futbol maçında nota dokununca ESPN'den aralarındaki son maçlar, iki takımın skorlu son 5 maçı, açıklandıysa ilk 11
+(maçtan yaklaşık 1 saat önce) ve maç öncesinde ABD oranları (ondalık) gösterilir. Oranlar ABD bahis piyasasınındır, Türkiye oranları
+değildir ve bu not ekranda yazar; bahis şirketi adı veya logosu gösterilmez.
+
+**Bildirim:** Tercihlerim > Bildirim açıksa favori ve takip edilen maçlarda başlama, gol ve bitiş tarayıcı bildirimiyle duyurulur.
+Sunucu olmadığı için yalnızca sayfa (ya da widget) açıkken çalışır; bildirim desteklemeyen tarayıcılarda (ör. iPhone Safari) ekranda kısa uyarı çıkar.
+
+**Paylaşım önizlemesi:** WhatsApp, Telegram ve sosyal ağlarda bağlantı paylaşılınca başlık, açıklama ve `og.png` görseli görünür.
+
+**Haber metinleri:** Telif nedeniyle haber özetleri yayımlanmaz; yalnızca başlık, kaynak adı ve saat gösterilir.
+Özetler yalnızca derleme sırasında maç eşleştirme ve puanlamada kullanılır, `data.json`'a yazılmaz.
+
 **Widget:** `widget.html`, sitenin saat ve günün özeti kartını başka bir web sayfasına `<iframe>` ile eklemeye yarar (Mac, Windows ve telefonda her tarayıcıda çalışır). Kod Tercihlerim > Widget bölümünden kopyalanır. Parametreler: `?tema=altin|gece|lacivert|derbi|gunduz`, `&maclar=1` (sıradaki 3 maç, önce favoriler). Veri sitedeki gibi kendiliğinden yenilenir. Kart çerçevenin yüksekliğini doldurur; önerilen yükseklik 260 px, maçlarla 430 px.
 
 **Dil:** Arayüzde açıklama cümlesi yoktur; başlıklar ve maç notları kısadır (ör. "Son 5 maç: A 2G 2B 1M", "Veriye göre: denk maç."). Haber özetleri yalnızca Gündem sayfasında gösterilir. Gündem ve haberler tek kategoridedir.
@@ -129,6 +145,9 @@ Efektler yalnızca ziyaretçinin cihazında "hareketi azalt" erişilebilirlik ay
   ve "Veri kaynakları" bölümünde açıkça listelenir.
 - ESPN'in Türkiye 1. Lig akışı test sırasında boş döndü; kapsamı sınırlı olabilir.
 - Öne çıkanlar seçimi anahtar kelime ve yenilik puanına dayanır, editoryal bir seçim değildir. BBC haberleri İngilizce gösterilir (EN etiketi).
+- Basketbol Süper Ligi ve voleybol (Sultanlar Ligi, Efeler Ligi) için ücretsiz ve eksiksiz bir kaynak yoktur: TheSportsDB'nin ücretsiz
+  anahtarı lig başına yalnızca 1 maç döndürür. Depo ayarlarında (Settings → Secrets and variables → Actions) `THESPORTSDB_KEY`
+  gizli değişkeni tanımlanırsa bu ligler kendiliğinden eklenir. Tanımlı değilken Diğer Sporlar sayfası "Veri yok" yazar.
 - TheSportsDB adaptörü premium anahtarla test edilmemiştir.
 
 ## GitHub Pages ile yayın (sunucusuz)

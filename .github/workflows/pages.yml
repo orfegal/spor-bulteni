@@ -32,6 +32,9 @@ jobs:
           node-version: 22
       - name: Bülteni üret
         run: node scripts/build-site.js
+        env:
+          # İsteğe bağlı: depo ayarlarında bu gizli anahtar tanımlanırsa Basketbol Süper Ligi ve voleybol skorları eklenir
+          THESPORTSDB_KEY: ${{ secrets.THESPORTSDB_KEY }}
       - name: docs/ klasörünü gönder
         run: |
           git config user.name "github-actions[bot]"

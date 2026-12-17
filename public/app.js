@@ -53,7 +53,7 @@
   }
 
   // ================= Tercihler (yalnızca bu tarayıcıda saklanır) =================
-  const DEFAULTS = { sports: { basketball: true, tennis: true, motorsport: true, other: true }, teams: [], follow: [], turkeyFirst: true };
+  const DEFAULTS = { sports: { basketball: true, tennis: true, motorsport: true, other: true }, teams: [], follow: [], turkeyFirst: true, notify: false };
   function loadPrefs() {
     try { const p = JSON.parse(localStorage.getItem(KEY) || 'null'); if (p) return { ...DEFAULTS, ...p, sports: { ...DEFAULTS.sports, ...p.sports } }; } catch { /* depolama kapalı olabilir */ }
     return JSON.parse(JSON.stringify(DEFAULTS));
@@ -115,7 +115,7 @@
       <span class="s">${score}</span>
       <button class="follow" type="button" data-follow="${esc(m.id)}" aria-pressed="${fl}" aria-label="${fl ? 'Takibi bırak' : 'Maçı takip et'}" title="${fl ? 'Takibi bırak' : 'Takip et'}">${fl ? '★' : '☆'}</button>
       ${d ? `<span class="d">${esc(d)}</span>` : ''}
-      ${m.note && state.notes.has(m.id) ? `<div class="mnote">${m.note.map((x) => `<p>${esc(x)}</p>`).join('')}</div>` : ''}
+      ${m.note && state.notes.has(m.id) ? `<div class="mnote">${noteLines(m).map((x) => `<p>${esc(x)}</p>`).join('')}${detailHtml(m)}</div>` : ''}
     </div>`;
   }
 
@@ -164,10 +164,9 @@
   const TR_RE = /galatasaray|fenerbah|beşiktaş|trabzonspor|başakşehir|süper lig|milli takım|tff|türk futbol|kocaelispor|göztepe|samsunspor|kasımpaşa|alanyaspor|antalyaspor|konyaspor|kayserispor|rizespor|eyüpspor|gaziantep|gençlerbirliği|karagümrük|kasımpaşa/i;
   const isTrNews = (n) => TR_RE.test(`${n.title} ${n.summary || ''}`);
 
-  function newsList(items, full = false) {
+  function newsList(items) {
     return `<ol class="news">${items.map((n) => `<li>
       <h4>${esc(n.title)}</h4>
-      ${full && n.summary ? `<p>${esc(n.summary)}</p>` : ''}
       <div class="src">${esc(n.source)} · ${ago(n.published)}</div>
     </li>`).join('')}</ol>`;
   }
@@ -316,7 +315,7 @@
       const bz = tb === 'all' ? buzzCards(d, isFoot, 5) : '';
       return `<div><h1>Gündem</h1>${t}</div>
         ${bz ? `<div><h2>Konuşulan maçlar</h2>${bz}</div>` : ''}
-        <div><h2>Haberler</h2>${top.length ? newsList(top, true) : '<p class="hint">Haber yok.</p>'}</div>
+        <div><h2>Haberler</h2>${top.length ? newsList(top) : '<p class="hint">Haber yok.</p>'}</div>
         ${more.length ? `<div><h2>Diğer haberler</h2><ul class="heads">${more.map((n) => `<li>${esc(n.title)}<span>${esc(n.source)} · ${ago(n.published)}</span></li>`).join('')}</ul></div>` : ''}`;
     },
     diger(d) {
@@ -329,10 +328,12 @@
       const news = allNews(d).filter((n) => !isFoot(n) && sportOn(n.category) && (cat === 'all' || cat === 'fav' || n.category === cat)).slice(0, 6);
       const bz = buzzCards(d, (m) => vis(m) && f(m), 3);
       const up = upcoming.filter(f); const rs = results.filter(f);
+      const nc = (d.notConnected || []).filter((x) => sportOn(x.sport) && (cat === 'all' || cat === 'fav' || x.sport === cat));
       return `<div><h1>Diğer Sporlar</h1>${t}</div>
         <div><h2>Maçlar</h2>${up.length ? grouped(up, 'o-today', {}) : '<p class="hint">Maç yok.</p>'}</div>
         <div><h2>Sonuçlar</h2>${rs.length ? grouped(rs, 'o-res', { detail: true }) : '<p class="hint">Biten maç yok.</p>'}</div>
-        ${bz || news.length ? `<div><h2>Gündem</h2>${bz}${news.length ? newsList(news) : ''}</div>` : ''}`;
+        ${bz || news.length ? `<div><h2>Gündem</h2>${bz}${news.length ? newsList(news) : ''}</div>` : ''}
+        ${nc.length ? `<p class="hint">Veri yok: ${esc(nc.map((x) => x.name).join(', '))}.</p>` : ''}`;
     },
     tercihler() {
       const sw = (id, label, on, desc = '') => `<label class="sw"><span>${label}${desc ? `<br><small class="muted">${desc}</small>` : ''}</span><input type="checkbox" data-pref="${id}" ${on ? 'checked' : ''}></label>`;
@@ -342,6 +343,8 @@
           <div class="chips" id="team-chips">${teamChips()}</div></div>
         <div class="pref"><h2>Diğer Sporlar</h2>
           ${Object.entries(OTHER).map(([k, l]) => sw(`sport:${k}`, l, sportOn(k))).join('')}</div>
+        <div class="pref"><h2>Bildirim</h2>
+          ${sw('notify', 'Favori maçlarda bildir', prefs.notify, `Başlama, gol ve bitiş. Sayfa açıkken çalışır.${typeof Notification !== 'function' ? ' Bu tarayıcıda yalnızca ekranda gösterilir.' : Notification.permission === 'denied' ? ' Tarayıcı izni kapalı; yalnızca ekranda gösterilir.' : ''}`)}</div>
         <div class="pref"><h2>Sıralama</h2>
           ${sw('turkeyFirst', 'Türkiye maçları önde', prefs.turkeyFirst)}</div>
         <div class="pref"><h2>Sıfırla</h2><p>${prefs.follow.length} takip, ${prefs.teams.length} favori takım.</p>
@@ -462,6 +465,7 @@
       const res = await fetch(DATA_URL, { cache: 'no-store' });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const d = await res.json();
+      reapplyLive(d);
       const all = [...d.matches.live, ...d.matches.upcoming, ...d.matches.results];
       state.changed = new Set(state.data ? all.filter((m) => state.prevScores.has(m.id) && state.prevScores.get(m.id) !== scoreKey(m)).map((m) => m.id) : []);
       state.prevScores = new Map(all.map((m) => [m.id, scoreKey(m)]));
@@ -470,6 +474,7 @@
       $('updated').textContent = `Güncelleme ${hm.format(new Date(d.generatedAt))}`;
       $('today').textContent = longDate.format(new Date(d.generatedAt));
       render(first); alerts(d, null); ticker(d);
+      setTimeout(pollLive, 1500);
     } catch (e) {
       alerts(state.data, e.message);
       if (!state.data) { $('view').innerHTML = '<p class="hint">Veri alınamadı.</p>'; $('updated').textContent = 'Veri alınamadı'; }
@@ -479,12 +484,216 @@
     }
   }
 
+  // ================= Canlı skor (tarayıcıdan doğrudan ESPN) =================
+  // Site yarım saatte bir derlenir; canlı maç varken skorlar 30 sn'de bir doğrudan kaynaktan çekilir.
+  // Yalnızca site.api.espn.com'a, yalnızca okuma isteği gider (CSP connect-src ile sınırlı). Gelen her metin kaçışlanır.
+  const ESPN = 'https://site.api.espn.com/apis/site/v2/sports/';
+  const LIVE_OK = !SITE && typeof fetch === 'function';
+  const ST_TR = { FT: 'MS', 'Full Time': 'MS', Final: 'Bitti', HT: 'İY', Halftime: 'Devre arası', AET: 'Uzatmalarda bitti', 'FT-Pens': 'Penaltılarla bitti', 'End of Period': 'Periyot sonu', 'Final/OT': 'Uzatmada bitti' };
+  const stTr = (s) => ST_TR[s] || s;
+  const nyYmd = (t) => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit' }).format(t).replace(/-/g, '');
+  function espnStatus(st) {
+    const t = (st && st.type) || {}; const n = t.name || '';
+    if (/POSTPONED/.test(n)) return 'postponed';
+    if (/CANCEL|ABANDON|FORFEIT/.test(n)) return 'canceled';
+    return t.state === 'in' ? 'live' : t.state === 'post' ? 'post' : 'pre';
+  }
+  const who = (d) => (d.athletesInvolved && d.athletesInvolved[0] ? d.athletesInvolved[0].shortName || d.athletesInvolved[0].displayName : '?');
+  function facts(c) {
+    const goals = (c.details || []).filter((d) => d.scoringPlay && !d.shootout).map((d) => `${who(d)} ${d.clock ? d.clock.displayValue : ''}${d.ownGoal ? ' (k.k.)' : d.penaltyKick ? ' (p)' : ''}`.trim());
+    const reds = (c.details || []).filter((d) => d.redCard).map((d) => `${who(d)} ${d.clock ? d.clock.displayValue : ''}`.trim());
+    return { goals, reds };
+  }
+  // Maç notundaki skor satırları (lib/notes.js ile aynı ifadeler)
+  const SCORE_LINE = /^(Canlı \(|Berabere:|Kazanan:|Bitti:|Goller:|Gol yok\.|Kırmızı kart:)/;
+  function scoreLines(m) {
+    if (m.status !== 'live' && m.status !== 'post') return [];
+    const sc = `${m.home.name} ${m.home.score}–${m.away.score} ${m.away.name}`; const h = Number(m.home.score); const a = Number(m.away.score);
+    const out = [m.status === 'live' ? `Canlı (${m.statusText || '-'}): ${sc}.` : h === a ? (m.sport === 'football' ? `Berabere: ${sc}.` : `Bitti: ${sc}.`) : `Kazanan: ${h > a ? m.home.name : m.away.name}.`];
+    if (m.facts) {
+      if (m.facts.goals.length) out.push(`Goller: ${m.facts.goals.join(', ')}.`);
+      else if (m.status === 'post' && h === 0 && a === 0) out.push('Gol yok.');
+      if (m.facts.reds.length) out.push(`Kırmızı kart: ${m.facts.reds.join(', ')}.`);
+    }
+    return out;
+  }
+  // Takip edilecek ligler: canlı maçı olan ya da maçı başlamış görünen (başlama saati geçmiş, durum "pre") ligler
+  function liveLeagues() {
+    if (!state.data) return [];
+    const now = Date.now(); const set = new Set();
+    for (const m of [...state.data.matches.live, ...state.data.matches.upcoming]) {
+      if (!m.league || !/^espn-/.test(m.id) || m.kind !== 'versus') continue;
+      if (m.status === 'live' || (m.status === 'pre' && ts(m) <= now + 60e3 && ts(m) > now - 4 * 3600e3)) set.add(m.league);
+    }
+    return [...set];
+  }
+  const liveCache = new Map(); // id → {at, patch}: yeni data.json eski skor getirirse canlı veri korunur
+  function applyPatch(m, p) {
+    const before = { status: m.status, score: `${m.home.score}-${m.away.score}` };
+    Object.assign(m, { status: p.status, statusText: p.statusText });
+    m.home = { ...m.home, score: p.hs, winner: p.hw }; m.away = { ...m.away, score: p.as, winner: p.aw };
+    if (p.facts) { m.facts = p.facts; m.info = [p.facts.goals.length ? `⚽ ${p.facts.goals.join(', ')}` : '', p.facts.reds.length ? `🟥 ${p.facts.reds.join(', ')}` : ''].filter(Boolean).join(' · ') || m.info; }
+    if (m.note || m.status !== 'pre') m.note = [...scoreLines(m), ...(m.note || []).filter((x) => !SCORE_LINE.test(x))];
+    return before;
+  }
+  // Maçı durumuna göre doğru listeye taşı (yaklaşan → canlı → sonuç)
+  function regroup(d) {
+    const all = [...d.matches.live, ...d.matches.upcoming, ...d.matches.results];
+    d.matches.live = all.filter((m) => m.status === 'live');
+    d.matches.results = all.filter((m) => m.status === 'post' || (m.status === 'canceled' && d.matches.results.includes(m)));
+    d.matches.upcoming = all.filter((m) => !d.matches.live.includes(m) && !d.matches.results.includes(m));
+  }
+  function reapplyLive(d) {
+    const gen = Date.parse(d.generatedAt);
+    let any = false;
+    for (const m of [...d.matches.live, ...d.matches.upcoming, ...d.matches.results]) {
+      const c = liveCache.get(m.id); if (c && c.at > gen) { applyPatch(m, c.patch); any = true; }
+    }
+    if (any) regroup(d);
+  }
+  let polling = false;
+  async function pollLive() {
+    if (!LIVE_OK || polling || document.hidden || !state.data) return;
+    const leagues = liveLeagues(); if (!leagues.length) return;
+    polling = true;
+    const now = Date.now(); const dates = `${nyYmd(now - 12 * 3600e3)}-${nyYmd(now)}`;
+    const byId = new Map(allMatches().map((m) => [m.id, m]));
+    const events = [];
+    try {
+      const res = await Promise.allSettled(leagues.map((l) => fetch(`${ESPN}${l}/scoreboard?dates=${dates}`, { cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer' }).then((r) => (r.ok ? r.json() : null))));
+      let changed = false;
+      for (const r of res) {
+        if (r.status !== 'fulfilled' || !r.value) continue;
+        for (const e of r.value.events || []) {
+          const m = byId.get(`espn-${e.id}`); const c = e.competitions && e.competitions[0]; if (!m || !c) continue;
+          const home = c.competitors.find((x) => x.homeAway === 'home') || c.competitors[0];
+          const away = c.competitors.find((x) => x.homeAway === 'away') || c.competitors[1];
+          const status = espnStatus(c.status || e.status); const st = (c.status || e.status).type || {};
+          const pre = status === 'pre';
+          const patch = { status, statusText: pre ? null : stTr(st.shortDetail), hs: pre ? null : String(home.score ?? ''), as: pre ? null : String(away.score ?? ''), hw: !!home.winner, aw: !!away.winner, facts: m.sport === 'football' ? facts(c) : null };
+          if (patch.status === m.status && patch.hs === m.home.score && patch.as === m.away.score && patch.statusText === m.statusText) continue;
+          liveCache.set(m.id, { at: Date.now(), patch });
+          const before = applyPatch(m, patch);
+          changed = true;
+          if (`${m.home.score}-${m.away.score}` !== before.score && !pre) state.changed.add(m.id);
+          events.push({ m, before });
+        }
+      }
+      if (changed) {
+        regroup(state.data);
+        state.prevScores = new Map(allMatches().map((m) => [m.id, scoreKey(m)]));
+        render(false); ticker(state.data);
+        for (const ev of events) announce(ev.m, ev.before);
+      }
+      $('updated').textContent = `Canlı skor ${hm.format(new Date())}`;
+    } catch { /* ağ hatası: bir sonraki turda yeniden denenir */ } finally { polling = false; }
+  }
+  if (LIVE_OK) {
+    setInterval(pollLive, 30e3);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) pollLive(); });
+  }
+
+  // ================= Bildirim (favori ve takip edilen maçlar) =================
+  // Sunucu yoktur: bildirim yalnızca sayfa (ya da widget) açıkken çalışır. Ekranda her zaman kısa bir uyarı da çıkar.
+  const canNotify = () => typeof Notification === 'function' && Notification.permission === 'granted';
+  function toast(text) {
+    const box = $('toast'); if (!box) return;
+    const el = document.createElement('div'); el.className = 'toast-i'; el.textContent = text;
+    box.appendChild(el); setTimeout(() => el.remove(), 7000);
+  }
+  function announce(m, before) {
+    if (!(isFav(m) || isFollowed(m))) return;
+    const sc = `${m.home.name} ${m.home.score ?? ''}–${m.away.score ?? ''} ${m.away.name}`;
+    let text = '';
+    if (before.status === 'pre' && m.status === 'live') text = `Başladı: ${m.home.name} – ${m.away.name}`;
+    else if (m.status === 'post' && before.status !== 'post') text = `Bitti: ${sc}`;
+    else if (m.status === 'live' && `${m.home.score}-${m.away.score}` !== before.score) {
+      const g = m.facts && m.facts.goals.length ? ` (${m.facts.goals[m.facts.goals.length - 1]})` : '';
+      text = `${m.sport === 'football' ? 'GOL' : 'Skor'}: ${sc}${g}`;
+    }
+    if (!text) return;
+    toast(text);
+    if (prefs.notify && canNotify()) { try { new Notification('Spor Bülteni', { body: text, tag: m.id, lang: 'tr' }); } catch { /* bu tarayıcı yalnızca ekran uyarısı gösterir */ } }
+  }
+
+  // ================= Maç ayrıntısı (not açılınca) =================
+  // Aralarındaki maçlar, son 5 maç skorları, ilk 11 ve ABD oranları. İstek yalnızca not açılınca yapılır.
+  const details = new Map(); // id → {st: 'loading'|'ok'|'err', lines: [[başlık, metin]]}
+  const dmy = (iso) => new Intl.DateTimeFormat('tr-TR', { timeZone: TZ, day: '2-digit', month: '2-digit', year: 'numeric' }).format(new Date(iso));
+  const dec = (ml) => { const n = Number(ml); if (!Number.isFinite(n) || n === 0) return null; return (n > 0 ? 1 + n / 100 : 1 + 100 / -n).toFixed(2); };
+  const RES = { W: 'G', D: 'B', L: 'M' };
+  const trN = (s) => String(s || '?').replace(/[A-Za-z]+/g, (w) => ((state.data && state.data.trNames) || {})[w] || w);
+  function parseSummary(m, s) {
+    const lines = [];
+    const h2h = (s.seasonseries || []).find((x) => x.type === 'head-to-head') || null;
+    const games = h2h && (h2h.events || []).filter((e) => e.status === 'post' || (e.statusType && e.statusType.completed)).sort((a, b) => Date.parse(b.date) - Date.parse(a.date)).slice(0, 5);
+    if (games && games.length) {
+      lines.push(['Aralarındaki maçlar', games.map((e) => {
+        const hc = (e.competitors || []).find((c) => c.homeAway === 'home') || {}; const ac = (e.competitors || []).find((c) => c.homeAway === 'away') || {};
+        const nm = (c) => trN(c.team && c.team.displayName);
+        return `${dmy(e.date)} ${nm(hc)} ${hc.score ?? '?'}–${ac.score ?? '?'} ${nm(ac)}`;
+      }).join(' · ')]);
+    }
+    for (const t of s.lastFiveGames || []) {
+      const ev = (t.events || []).slice(-5).reverse(); // en yeni önce
+      if (!ev.length) continue;
+      const tid = t.team && String(t.team.id);
+      lines.push([`${trN(t.team && t.team.displayName)} · son 5`, ev.map((g) => {
+        const home = String(g.homeTeamId) === tid;
+        const own = home ? g.homeTeamScore : g.awayTeamScore; const opp = home ? g.awayTeamScore : g.homeTeamScore;
+        return `${RES[g.gameResult] || '-'} ${own}-${opp} ${trN(g.opponent && g.opponent.displayName)}${home ? '' : ' (d)'}`;
+      }).join(' · ')]);
+    }
+    for (const r of s.rosters || []) {
+      const xi = (r.roster || []).filter((p) => p.starter).map((p) => (p.athlete && (p.athlete.shortName || p.athlete.displayName)) || '?');
+      if (xi.length >= 11) lines.push([`${trN(r.team && r.team.displayName)} · ilk 11${r.formation ? ` (${r.formation})` : ''}`, xi.join(', ')]);
+    }
+    const pc = (s.pickcenter || [])[0];
+    if (pc && m.status === 'pre') {
+      const o1 = dec(pc.homeTeamOdds && pc.homeTeamOdds.moneyLine); const ox = dec(pc.drawOdds && pc.drawOdds.moneyLine); const o2 = dec(pc.awayTeamOdds && pc.awayTeamOdds.moneyLine);
+      const parts = [];
+      if (o1 && o2) parts.push(`1: ${o1} · ${ox ? `X: ${ox} · ` : ''}2: ${o2}`);
+      const ov = dec(pc.overOdds); const un = dec(pc.underOdds);
+      if (pc.overUnder && ov && un) parts.push(`${String(pc.overUnder).replace('.', ',')} Üst: ${ov} · Alt: ${un}`);
+      if (parts.length) lines.push(['Oranlar (ABD, Türkiye değil)', parts.join(' · ')]);
+    }
+    return lines;
+  }
+  async function loadDetail(m) {
+    if (!LIVE_OK || !m.league || !/^soccer\//.test(m.league) || !/^espn-/.test(m.id)) return;
+    const cur = details.get(m.id); if (cur && (cur.st === 'loading' || (cur.st === 'ok' && Date.now() - cur.at < 5 * 60e3))) return;
+    details.set(m.id, { st: 'loading' }); render(false);
+    try {
+      const r = await fetch(`${ESPN}${m.league}/summary?event=${encodeURIComponent(m.id.slice(5))}`, { credentials: 'omit', referrerPolicy: 'no-referrer' });
+      if (!r.ok) throw new Error(String(r.status));
+      details.set(m.id, { st: 'ok', at: Date.now(), lines: parseSummary(m, await r.json()) });
+    } catch { details.set(m.id, { st: 'err' }); }
+    render(false);
+  }
+  // Ayrıntıda skorlu son 5 maç varsa nottaki kısa "Son 5 maç" satırı tekrar edilmez
+  function noteLines(m) {
+    const d = details.get(m.id);
+    const dup = d && d.st === 'ok' && d.lines.some(([k]) => k.endsWith('son 5'));
+    return dup ? m.note.filter((x) => !x.startsWith('Son 5 maç:')) : m.note;
+  }
+  function detailHtml(m) {
+    const d = details.get(m.id); if (!d) return '';
+    if (d.st === 'loading') return '<p class="muted">Ayrıntılar yükleniyor…</p>';
+    if (d.st === 'err') return '<p class="muted">Ayrıntı alınamadı.</p>';
+    return d.lines.map(([k, v]) => `<p><b>${esc(k)}:</b> ${esc(v)}</p>`).join('');
+  }
+
   // ================= Olaylar =================
   document.addEventListener('click', (e) => {
     const t = e.target.closest('[data-tab]');
     if (t) { const [p, k] = t.dataset.tab.split(':'); state.tab[p] = k; render(false); return; }
     const nt = e.target.closest('[data-note]');
-    if (nt) { const id = nt.dataset.note; if (state.notes.has(id)) state.notes.delete(id); else state.notes.add(id); render(false); return; }
+    if (nt) {
+      const id = nt.dataset.note; if (state.notes.has(id)) state.notes.delete(id); else state.notes.add(id);
+      render(false);
+      const m = state.notes.has(id) && allMatches().find((x) => x.id === id); if (m) loadDetail(m);
+      return;
+    }
     const o = e.target.closest('[data-open]');
     if (o) { state.open.add(o.dataset.open); render(false); return; }
     const fb = e.target.closest('[data-follow]');
@@ -524,6 +733,12 @@
   document.addEventListener('change', (e) => {
     if (e.target.dataset && e.target.dataset.wopt) { state.wMatches = e.target.checked; render(false); return; }
     const p = e.target.dataset && e.target.dataset.pref; if (!p) return;
+    if (p === 'notify') {
+      prefs.notify = e.target.checked; savePrefs();
+      if (prefs.notify && typeof Notification === 'function' && Notification.permission === 'default') Notification.requestPermission().then(() => render(false));
+      else render(false);
+      return;
+    }
     if (p.startsWith('sport:')) prefs.sports[p.slice(6)] = e.target.checked; else prefs[p] = e.target.checked;
     savePrefs();
   });
