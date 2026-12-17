@@ -174,6 +174,10 @@ h3 .ico { font-size: 15px; }
 .kaynakca h3 { margin: 14px 0 6px; }
 .kaynakca p { margin: 0 0 8px; }
 .kaynakca b { color: #d7e2db; font-weight: 600; }
+.src-l { color: var(--text); font-weight: 700; text-decoration: underline; text-decoration-color: rgba(255,210,63,.5); text-underline-offset: 3px; transition: color .2s, text-decoration-color .2s; }
+.src-l:hover { color: var(--star); text-decoration-color: var(--star); }
+.src-l::after { content: "↗"; margin-left: 2px; font-size: .85em; color: var(--star); }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .cites { margin: 0; padding-left: 22px; }
 .cites li { padding: 2px 0; }
 

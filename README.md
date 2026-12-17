@@ -1,7 +1,7 @@
 # Günlük Spor Bülteni (MVP)
 
 Türkiye'de ve dünyada ilgi gören karşılaşmaları ve spor haberlerini tek sayfada toplayan hafif bir web uygulaması.
-Bütün veriler gerçek kaynaklardan alınır. Ziyaretçi başka bir siteye yönlendirilmez: kaynaklar her sayfanın altındaki **Kaynakça** bölümünde düz metin olarak (kaynak adı, başlık, saat) listelenir.
+Bütün veriler gerçek kaynaklardan alınır. İçerik içinde dış bağlantı yoktur: kaynaklar her sayfanın altındaki **Kaynakça** bölümünde listelenir (kaynak adı, başlık, saat). Yalnızca Kaynakça'daki kaynak adları, kaynağın kendi spor sayfasına yeni sekmede bağlanır.
 
 ## Çalıştırma
 

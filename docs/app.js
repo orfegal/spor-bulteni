@@ -314,11 +314,13 @@
     }
   }
   // Sayfanın en altındaki kaynakça: veri sağlayıcılar ve bu sayfada dayanılan haber başlıkları (bağlantısız)
+  // Yalnızca Kaynakça'daki kaynak adları, kaynağın kendi spor sayfasına yeni sekmede bağlanır (sabit adresler).
+  const src = (name, href) => `<a class="src-l" href="${href}" target="_blank" rel="noopener noreferrer">${name}<span class="sr"> (yeni sekmede açılır)</span></a>`;
   function kaynakca(d) {
     const okN = d.sources.filter((x) => x.ok).length;
     const list = (state.cites || []).slice(0, 30);
     return `<section class="kaynakca" aria-labelledby="kk-h"><h2 id="kk-h">Kaynakça</h2>
-      <p>Skor, fikstür, gol, puan durumu ve form: <b>ESPN</b>. EuroLeague ve EuroCup: <b>EuroLeague resmî verisi</b>. Haberler: <b>Anadolu Ajansı</b>, <b>TRT Haber</b>; dünya gündemi sayımı: <b>BBC Sport</b> (İngilizce).
+      <p>Skor, fikstür, gol, puan durumu ve form: ${src('ESPN', 'https://www.espn.com/soccer/')}. EuroLeague ve EuroCup: ${src('EuroLeague resmî sitesi', 'https://www.euroleaguebasketball.net/')}. Haberler: ${src('Anadolu Ajansı', 'https://www.aa.com.tr/tr/spor')}, ${src('TRT Haber', 'https://www.trthaber.com/spor/')}; dünya gündemi sayımı: ${src('BBC Sport', 'https://www.bbc.com/sport')} (İngilizce).
       ${okN}/${d.sources.length} veri kaynağından veri alındı · ${esc(hm.format(new Date(d.generatedAt)))} (TSİ).</p>
       <p>Maç notları bu verilerden otomatik derlenir. "Veriye göre" cümleleri yalnızca puan ortalaması ve son 5 maç sonuçlarının karşılaştırmasıdır; kesin sonuç ya da tavsiye değildir.</p>
       ${list.length ? `<h3>Bu sayfada dayanılan haberler</h3><ol class="cites">${list.map((n) => `<li>${esc(n.source)}${(n.lang ? n.lang !== 'tr' : /BBC/i.test(n.source)) ? ' (İngilizce)' : ''}, “${esc(n.title)}”, ${ago(n.published)}.</li>`).join('')}</ol>` : ''}
