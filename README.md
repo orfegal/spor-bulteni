@@ -91,8 +91,7 @@ tarayıcıda saklanır. Giriş bölümü her temada koyu kalır.
 güncellenir; alt bilgide "Canlı skor SS:DD" yazar. Yeni `data.json` daha eski skor getirirse tarayıcıdaki canlı skor korunur.
 
 **Maç ayrıntısı:** Futbol maçında nota dokununca ESPN'den aralarındaki son maçlar, iki takımın skorlu son 5 maçı, açıklandıysa ilk 11
-(maçtan yaklaşık 1 saat önce) ve maç öncesinde ABD oranları (ondalık) gösterilir. Oranlar ABD bahis piyasasınındır, Türkiye oranları
-değildir ve bu not ekranda yazar; bahis şirketi adı veya logosu gösterilmez.
+(maçtan yaklaşık 1 saat önce) gösterilir. Bahis oranı gösterilmez.
 
 **Bildirim:** Tercihlerim > Bildirim açıksa favori ve takip edilen maçlarda başlama, gol ve bitiş tarayıcı bildirimiyle duyurulur.
 Sunucu olmadığı için yalnızca sayfa (ya da widget) açıkken çalışır; bildirim desteklemeyen tarayıcılarda (ör. iPhone Safari) ekranda kısa uyarı çıkar.

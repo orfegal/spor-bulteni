@@ -617,10 +617,9 @@
   }
 
   // ================= Maç ayrıntısı (not açılınca) =================
-  // Aralarındaki maçlar, son 5 maç skorları, ilk 11 ve ABD oranları. İstek yalnızca not açılınca yapılır.
+  // Aralarındaki maçlar, son 5 maç skorları ve ilk 11. İstek yalnızca not açılınca yapılır.
   const details = new Map(); // id → {st: 'loading'|'ok'|'err', lines: [[başlık, metin]]}
   const dmy = (iso) => new Intl.DateTimeFormat('tr-TR', { timeZone: TZ, day: '2-digit', month: '2-digit', year: 'numeric' }).format(new Date(iso));
-  const dec = (ml) => { const n = Number(ml); if (!Number.isFinite(n) || n === 0) return null; return (n > 0 ? 1 + n / 100 : 1 + 100 / -n).toFixed(2); };
   const RES = { W: 'G', D: 'B', L: 'M' };
   const trN = (s) => String(s || '?').replace(/[A-Za-z]+/g, (w) => ((state.data && state.data.trNames) || {})[w] || w);
   function parseSummary(m, s) {
@@ -647,15 +646,6 @@
     for (const r of s.rosters || []) {
       const xi = (r.roster || []).filter((p) => p.starter).map((p) => (p.athlete && (p.athlete.shortName || p.athlete.displayName)) || '?');
       if (xi.length >= 11) lines.push([`${trN(r.team && r.team.displayName)} · ilk 11${r.formation ? ` (${r.formation})` : ''}`, xi.join(', ')]);
-    }
-    const pc = (s.pickcenter || [])[0];
-    if (pc && m.status === 'pre') {
-      const o1 = dec(pc.homeTeamOdds && pc.homeTeamOdds.moneyLine); const ox = dec(pc.drawOdds && pc.drawOdds.moneyLine); const o2 = dec(pc.awayTeamOdds && pc.awayTeamOdds.moneyLine);
-      const parts = [];
-      if (o1 && o2) parts.push(`1: ${o1} · ${ox ? `X: ${ox} · ` : ''}2: ${o2}`);
-      const ov = dec(pc.overOdds); const un = dec(pc.underOdds);
-      if (pc.overUnder && ov && un) parts.push(`${String(pc.overUnder).replace('.', ',')} Üst: ${ov} · Alt: ${un}`);
-      if (parts.length) lines.push(['Oranlar (ABD, Türkiye değil)', parts.join(' · ')]);
     }
     return lines;
   }
