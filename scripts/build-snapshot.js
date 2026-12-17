@@ -21,7 +21,7 @@ buildBulletin().then((data) => {
   const shim = `const SNAP = ${json};
 window.fetch = async (u) => { if (String(u).startsWith('/api/bulletin')) return { ok: true, json: async () => SNAP }; throw new Error('Anlık görüntüde ağ erişimi yok'); };
 `;
-  const banner = `<p class="note" role="note">Bu sayfa ${stamp} (TSİ) itibarıyla gerçek kaynaklardan alınan verilerle hazırlandı; kendiliğinden güncellenmez.</p>`;
+  const banner = `<p class="note" role="note">Son güncelleme: <b>${stamp}</b> (TSİ). Sayfa her saat kendiliğinden yenilenir. Dakika dakika canlı skor için: <a href="https://orfegal.github.io/spor-bulteni/#canli">orfegal.github.io/spor-bulteni</a></p>`;
   html = html
     .replace('<html lang="tr"', '<html lang="tr" data-site="https://orfegal.github.io/spor-bulteni/"')
     .replace('<link rel="stylesheet" href="/styles.css">', () => `<style>${css}\n#refresh{display:none}</style>`)
