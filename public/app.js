@@ -27,6 +27,10 @@
   const dayF = f({ year: 'numeric', month: '2-digit', day: '2-digit' });
   const longDate = f({ weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
   const ts = (m) => Date.parse(m.start);
+  // Türkiye saatine göre parçalar (saat ve günün yorumu için)
+  const partsF = f({ year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' });
+  const trParts = (t) => Object.fromEntries(partsF.formatToParts(t).map((x) => [x.type, x.value]));
+  const trYmd = (t) => { const p = trParts(t); return `${p.year}${p.month}${p.day}`; };
 
   function when(iso) {
     const d = new Date(iso); const now = Date.now(); const k = dayF.format(d);
@@ -187,6 +191,41 @@
   }
   const sub = (t) => `<p class="muted sub">${t}</p>`;
 
+  // ================= Günün Yorumu (08:00) =================
+  function dailyCard(it) {
+    const m = allMatches().find((x) => x.id === it.id);
+    let st = esc(when(it.start));
+    if (m && m.status === 'live') st = `<span class="live">CANLI ${esc(m.statusText || '')} · ${esc(m.home.score)}–${esc(m.away.score)}</span>`;
+    else if (m && m.status === 'post') st = `Bitti · <b>${esc(m.home.score)}–${esc(m.away.score)}</b>`;
+    else if (m && m.status === 'postponed') st = 'Ertelendi';
+    const fl = isFollowed(it);
+    return `<article class="yc${isFav(it) || fl ? ' fav' : ''}" data-id="${esc(it.id)}">
+      <div class="bz-top"><span>${comp(it)}</span><span>${st}</span></div>
+      <div class="yc-teams"><span>${esc(it.home.name)} – ${esc(it.away.name)}</span>
+        <button class="follow" type="button" data-follow="${esc(it.id)}" aria-pressed="${fl}" aria-label="${fl ? 'Takibi bırak' : 'Maçı takip et'}">${fl ? '★' : '☆'}</button></div>
+      ${it.text.map((x) => `<p>${esc(x)}</p>`).join('')}
+    </article>`;
+  }
+  function dailyBlock(d) {
+    const y = d.daily; const now = Date.now(); const p = trParts(now);
+    const head = (extra) => `<div class="daily"><h2>Günün Yorumu <span class="badge">08:00</span></h2>${extra}`;
+    if (!y || y.date !== trYmd(now)) {
+      if (Number(p.hour) < 8) {
+        const left = Math.max(0, (8 - Number(p.hour)) * 60 - Number(p.minute));
+        return head(`<p class="hint">Günün yorumu her sabah 08:00'de (TSİ) hazırlanır. Bugünkü yoruma <b>${Math.floor(left / 60) ? `${Math.floor(left / 60)} sa ` : ''}${left % 60} dk</b> kaldı.</p></div>`);
+      }
+      return head('<p class="hint">Bugünün yorumu hazırlanıyor; birkaç dakika içinde burada olacak.</p></div>');
+    }
+    if (!y.items.length) return head('<p class="hint">Bugün yorumlanacak futbol maçı yok.</p></div>');
+    const favs = y.items.filter((it) => isFav(it) || isFollowed(it)).sort((a, b) => ts(a) - ts(b)).slice(0, 8);
+    const rest = y.items.filter((it) => !favs.includes(it)).slice(0, favs.length ? Math.max(2, 6 - favs.length) : 6);
+    const madeAt = hm.format(new Date(y.generatedAt));
+    return head(`${sub(`Bugün ${madeAt} (TSİ) itibarıyla hazırlandı; gün boyu sabit kalır, skorlar canlı güncellenir.`)}
+      ${favs.length ? `<h3>★ Favorilerin</h3><div class="ylist">${favs.map(dailyCard).join('')}</div>` : '<p class="hint">Favori takım seçersen ya da maçları ☆ ile takip edersen yorum önce senin maçlarınla başlar. <a href="#tercihler">Takım seç</a></p>'}
+      ${rest.length ? `<h3>Türkiye'de günün en çok ilgi gören maçları</h3><div class="ylist">${rest.map(dailyCard).join('')}</div>` : ''}
+    </div>`);
+  }
+
   const PAGE = {
     ana(d) {
       const all = allMatches();
@@ -200,10 +239,12 @@
       const todayCount = [...d.matches.live, ...d.matches.upcoming].filter(isFoot).length;
       const stat = (n, l, c = '') => `<div class="stat${c}"><b data-n="${n}">${n}</b><span>${l}</span></div>`;
       let h = `<section class="hero"><div class="pitch" aria-hidden="true"></div>
+        <div class="clock" id="clock" role="timer" aria-label="Türkiye saati"><i class="hh"></i><i class="mh"></i><i class="sh"></i><b class="dig" id="clock-d">--:--</b><small>TSİ</small></div>
         <p class="kicker">${esc(longDate.format(new Date(d.generatedAt)))}</p>
         <h1>Bugün futbolda neler var?</h1><p class="lead">${summary(d)}</p>
         <div class="stats">${live.length ? stat(live.length, 'Canlı', ' live') : ''}${stat(todayCount, 'Bugünkü maç')}${stat(d.matches.results.filter(isFoot).length, 'Sonuç')}${stat(allNews(d).filter(isFoot).length, 'Haber')}</div>
       </section>`;
+      h += dailyBlock(d);
       if (live.length) h += `<div><h2>Şu an canlı</h2>${live.slice(0, 8).map((m) => row(m)).join('')}</div>`;
       h += `<div><h2>Takip ettiklerin <a href="#tercihler">Düzenle</a></h2>${mine.length ? mine.slice(0, 8).map((m) => row(m, { detail: true, countdownOn: true })).join('')
         : '<p class="hint">Henüz favori takım veya takip ettiğin maç yok. <a href="#tercihler">Tercihlerim</a> sayfasından takımlarını seç ya da maç listesinde ☆ işaretine dokun.</p>'}</div>`;
@@ -294,6 +335,7 @@
     const nav = document.querySelectorAll('#nav a');
     nav.forEach((a) => { if (a.dataset.page === state.page) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
     moveInd();
+    setTimeout(tick, 0);
     const view = $('view');
     if (!state.data && state.page !== 'tercihler') { view.innerHTML = '<p class="muted">Yükleniyor…</p>'; return; }
     state.cites = [];
@@ -322,7 +364,8 @@
     return `<section class="kaynakca" aria-labelledby="kk-h"><h2 id="kk-h">Kaynakça</h2>
       <p>Skor, fikstür, gol, puan durumu ve form: ${src('ESPN', 'https://www.espn.com/soccer/')}. EuroLeague ve EuroCup: ${src('EuroLeague resmî sitesi', 'https://www.euroleaguebasketball.net/')}. Haberler: ${src('Anadolu Ajansı', 'https://www.aa.com.tr/tr/spor')}, ${src('TRT Haber', 'https://www.trthaber.com/spor/')}; dünya gündemi sayımı: ${src('BBC Sport', 'https://www.bbc.com/sport')} (İngilizce).
       ${okN}/${d.sources.length} veri kaynağından veri alındı · ${esc(hm.format(new Date(d.generatedAt)))} (TSİ).</p>
-      <p>Maç notları bu verilerden otomatik derlenir. "Veriye göre" cümleleri yalnızca puan ortalaması ve son 5 maç sonuçlarının karşılaştırmasıdır; kesin sonuç ya da tavsiye değildir.</p>
+      <p>Maç notları bu verilerden otomatik derlenir. "Veriye göre" cümleleri yalnızca puan ortalaması ve son 5 maç sonuçlarının karşılaştırmasıdır; kesin sonuç ya da tavsiye değildir.
+      "Türkiye'de günün en çok ilgi gören maçları" sıralaması; Türk takımı ve Süper Lig önceliği, ligin önemi ve son 24 saatte Türkçe haberlerde anılma sayısıyla yapılır, bahis oynanma verisi değildir.</p>
       ${list.length ? `<h3>Bu sayfada dayanılan haberler</h3><ol class="cites">${list.map((n) => `<li>${esc(n.source)}${(n.lang ? n.lang !== 'tr' : /BBC/i.test(n.source)) ? ' (İngilizce)' : ''}, “${esc(n.title)}”, ${ago(n.published)}.</li>`).join('')}</ol>` : ''}
     </section>`;
   }
@@ -451,6 +494,21 @@
   });
   // Geri sayımları her 30 sn'de bir güncelle
   setInterval(() => document.querySelectorAll('.cd[data-start]').forEach((el) => { el.textContent = countdown(el.dataset.start); }), 30e3);
+
+  // Saat: akrep, yelkovan, saniye (Türkiye saati)
+  let secTotal = null;
+  function tick() {
+    const c = $('clock'); if (!c) return;
+    const p = trParts(Date.now()); const H = Number(p.hour), M = Number(p.minute), S = Number(p.second);
+    const tot = H * 3600 + M * 60 + S;
+    if (secTotal === null || tot < secTotal) c.classList.add('jump'); else c.classList.remove('jump');
+    secTotal = tot;
+    c.style.setProperty('--h', `${(tot / 120) % 360}deg`);
+    c.style.setProperty('--m', `${tot / 10}deg`);
+    c.style.setProperty('--s', `${tot * 6}deg`);
+    $('clock-d').textContent = `${p.hour}:${p.minute}`;
+  }
+  setInterval(tick, 1000);
 
   $('today').textContent = longDate.format(new Date());
   route();

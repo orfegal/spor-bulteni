@@ -73,6 +73,15 @@ son 5 maç (G/B/M), biten maçta sonuç, golcüler ve kırmızı kartlar. "Veriy
 puanının karşılaştırmasıdır; haber metni çevrilmez, yorum uydurulmaz. Maç listelerinde maç adına dokununca not açılır.
 Puan durumu ESPN'in `standings` uç noktasından gelir (30 dk önbellek).
 
+**Günün Yorumu (08:00):** Ana sayfada her sabah 08:00'de (TSİ) bir kez hazırlanan ve gün boyu sabit kalan yorum (`lib/daily.js`).
+O günün tüm futbol maçları için maç notlarından yorum saklanır; GitHub Actions her yayında bir önceki `docs/data.json` içindeki yorumu
+korur, 08:00'den sonraki ilk yayında yenisini üretir. Tarayıcıda önce ziyaretçinin favori takımlarının ve ☆ ile takip ettiği maçlar
+gösterilir; favori yoksa "Türkiye'de günün en çok ilgi gören maçları" (ilk 6) gelir. İlgi puanı = maç önceliği (Türk takımı/Süper Lig,
+ligin önemi) + Türkçe haberlerde anılma sayısı × 6. **Bahis oynanma verisi değildir**; bu veri için güvenilir, erişilebilir bir kaynak
+bağlanmadı. 08:00'den önce yorum yerine geri sayım görünür.
+
+**Saat:** Ana sayfadaki sahanın orta yuvarlağı Türkiye saatini gösteren bir kadrandır (akrep, yelkovan, saniye ve dijital gösterge).
+
 **Görünüm:** Lig adları ülkesiyle birlikte Türkçe yazılır (ör. "İngiltere Premier Lig", "İtalya Serie A") ve branş ikonuyla
 (⚽ 🏀 🎾 🏎️ 🥊) gösterilir. Takımlar kısaltma yerine tam adlarıyla yazılır (ör. "Crystal Palace"). Sayfalarda yalnızca Türkçe haberler
 yer alır; İngilizce kaynaklar (BBC Sport) yalnızca gündem sayımında kullanılır ve Kaynakça'da anılır.

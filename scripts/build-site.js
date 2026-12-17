@@ -8,7 +8,11 @@ const root = path.join(__dirname, '..');
 // Çıktı klasörü: varsayılan docs/ (GitHub Pages "Deploy from a branch: main /docs" ayarı için)
 const out = path.join(root, process.env.OUT_DIR || 'docs');
 
-buildBulletin().then((data) => {
+// Günün Yorumu gün içinde sabit kalsın diye bir önceki yayındaki yorum okunur (08:00'den sonra günde bir kez yenilenir).
+let prevDaily = null;
+try { prevDaily = JSON.parse(fs.readFileSync(path.join(out, 'data.json'), 'utf8')).daily || null; } catch { /* ilk yayın */ }
+
+buildBulletin(new Date(), { prevDaily }).then((data) => {
   if (data.sources.every((s) => !s.ok && !s.stale)) {
     console.error('Hiçbir kaynaktan veri alınamadı; yayın atlanıyor (önceki sürüm yayında kalır).');
     process.exit(1);
@@ -30,5 +34,5 @@ buildBulletin().then((data) => {
   fs.writeFileSync(path.join(out, 'data.json'), JSON.stringify(data));
   fs.writeFileSync(path.join(out, '.nojekyll'), '');
   const m = data.matches;
-  console.log(`${path.basename(out)}/ hazır · ${data.generatedAt} · canlı ${m.live.length}, yaklaşan ${m.upcoming.length}, sonuç ${m.results.length}, haber ${data.highlights.length}`);
+  console.log(`${path.basename(out)}/ hazır · ${data.generatedAt} · canlı ${m.live.length}, yaklaşan ${m.upcoming.length}, sonuç ${m.results.length}, haber ${data.highlights.length}, günün yorumu ${data.daily ? `${data.daily.date} (${data.daily.items.length} maç)` : 'yok'}`);
 }).catch((e) => { console.error(e); process.exit(1); });
