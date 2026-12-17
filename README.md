@@ -86,7 +86,7 @@ tarayıcıda saklanır. Giriş bölümü her temada koyu kalır.
 
 **Saat:** Sayfanın en üstünde Türkiye saatini gösteren dijital saat (SS:DD:ss) vardır. Son güncelleme saati alt bilgidedir.
 
-**Dil:** Arayüz ve maç notları kısa, sade cümlelerle yazılır (ör. "Son 5 maç: A 2G 2B 1M", "Veriye göre: denk maç.").
+**Dil:** Arayüzde açıklama cümlesi yoktur; başlıklar ve maç notları kısadır (ör. "Son 5 maç: A 2G 2B 1M", "Veriye göre: denk maç."). Haber özetleri yalnızca Haberler sayfasında gösterilir.
 
 **Görünüm:** Lig adları ülkesiyle birlikte Türkçe yazılır (ör. "İngiltere Premier Lig", "İtalya Serie A") ve branş ikonuyla
 (⚽ 🏀 🎾 🏎️ 🥊) gösterilir. Takımlar kısaltma yerine tam adlarıyla yazılır (ör. "Crystal Palace"). Sayfalarda yalnızca Türkçe haberler
