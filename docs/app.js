@@ -193,13 +193,18 @@
   // Tüm haberler (öne çıkanlar + diğerleri) puana göre
   // Sayfalarda yalnızca Türkçe haberler gösterilir; İngilizce kaynaklar yalnızca gündem sayımında kullanılır.
   const allNews = (d) => [...d.highlights, ...d.moreNews].filter((n) => n.lang === 'tr').sort((a, b) => (b.score || 0) - (a.score || 0));
-  const TR_RE = /galatasaray|fenerbah|beşiktaş|trabzonspor|başakşehir|süper lig|milli takım|tff|türk futbol|kocaelispor|göztepe|samsunspor|kasımpaşa|alanyaspor|antalyaspor|konyaspor|kayserispor|rizespor|eyüpspor|gaziantep|gençlerbirliği|karagümrük|kasımpaşa/i;
+  const TR_RE = /milli|türkiye|türk |anadolu efes|filenin|alperen|sultanlar|efeler|galatasaray|fenerbah|beşiktaş|trabzonspor|başakşehir|süper lig|milli takım|tff|türk futbol|kocaelispor|göztepe|samsunspor|kasımpaşa|alanyaspor|antalyaspor|konyaspor|kayserispor|rizespor|eyüpspor|gaziantep|gençlerbirliği|karagümrük|kasımpaşa/i;
   const isTrNews = (n) => TR_RE.test(`${n.title} ${n.summary || ''}`);
 
+  // Başlık, haberin kaynağındaki asıl sayfaya gider (yalnızca https bağlantılar; yeni sekmede)
+  const newsHref = (n) => (/^https:\/\//.test(n.link || '') ? n.link : '');
+  const newsTitle = (n) => (newsHref(n) ? `<a href="${esc(newsHref(n))}" target="_blank" rel="noopener noreferrer">${esc(n.title)}</a>` : esc(n.title));
+  const newsSrc = (n) => `${esc(n.source)}${(n.alsoIn || []).length ? ` (+${n.alsoIn.length} kaynak)` : ''} · ${ago(n.published)}${newsHref(n) ? ` · <a href="${esc(newsHref(n))}" target="_blank" rel="noopener noreferrer">Habere git ↗</a>` : ''}`;
   function newsList(items) {
     return `<ol class="news">${items.map((n) => `<li>
-      <h4>${esc(n.title)}</h4>
-      <div class="src">${esc(n.source)} · ${ago(n.published)}</div>
+      <h4>${newsTitle(n)}</h4>
+      ${n.summary ? `<p>${esc(n.summary)}</p>` : ''}
+      <div class="src">${newsSrc(n)}</div>
     </li>`).join('')}</ol>`;
   }
 
@@ -377,36 +382,38 @@
         <div>${items.length ? grouped(items, 'res', { detail: true }) : '<p class="hint">Biten maç yok.</p>'}</div>`;
     },
     haberler(d) {
-      const t = tabs('haberler', [['all', 'Tümü'], ['tr', 'Türkiye'], ['en', 'Dünya']]);
+      // Tüm branşların haberleri burada; sekmeler: Tümü, Türkiye, ardından haberi olan her açık spor
+      const all = allNews(d).filter((n) => sportOn(n.category));
+      const keys = [['all', 'Tümü']];
+      if (all.some((n) => isTrNews(n))) keys.push(['tr', '🇹🇷 Türkiye']);
+      for (const [s, l] of [['football', 'Futbol'], ...Object.entries(OTHER)]) if (all.some((n) => n.category === s)) keys.push([s, `${ICON[s] || ''} ${l}`.trim()]);
+      const t = tabs('haberler', keys);
       const tb = state.tab.haberler;
-      const items = allNews(d).filter(isFoot).filter((n) => tb === 'all' || (tb === 'tr' ? isTrNews(n) : !isTrNews(n)));
-      const top = items.slice(0, 8); const more = items.slice(8);
-      const bz = tb === 'all' ? buzzCards(d, isFoot, 5) : '';
+      const items = all.filter((n) => tb === 'all' || (tb === 'tr' ? isTrNews(n) : n.category === tb));
+      const top = items.slice(0, 10); const more = items.slice(10);
+      const bzf = (m) => sportOn(m.sport) && (tb === 'all' || tb === 'tr' ? true : m.sport === tb) && (tb !== 'tr' || m.turkish);
+      const bz = buzzCards(d, bzf, 5);
       return `<div><h1>Gündem</h1>${t}</div>
         ${bz ? `<div><h2>Konuşulan maçlar</h2>${bz}</div>` : ''}
         <div><h2>Haberler</h2>${top.length ? newsList(top) : '<p class="hint">Haber yok.</p>'}</div>
-        ${more.length ? `<div><h2>Diğer haberler</h2><ul class="heads">${more.map((n) => `<li>${esc(n.title)}<span>${esc(n.source)} · ${ago(n.published)}</span></li>`).join('')}</ul></div>` : ''}`;
+        ${more.length ? `<div><h2>Diğer haberler</h2><ul class="heads">${more.map((n) => `<li>${newsTitle(n)}<span>${esc(n.source)} · ${ago(n.published)}</span></li>`).join('')}</ul></div>` : ''}`;
     },
     diger(d) {
       const vis = (m) => !isFoot(m) && sportOn(m.sport);
       const upcoming = [...d.matches.live, ...d.matches.upcoming].filter(vis);
       const results = d.matches.results.filter(vis);
       // Haberi ya da "veri yok" notu olan branşın da sekmesi olur (ör. maç verisi sınırlı voleybol)
-      const extra = new Set([...allNews(d).map((n) => n.category), ...(d.notConnected || []).map((x) => x.sport), ...(d.seasonNotes || []).map((x) => x.sport)]);
+      const extra = new Set(allNews(d).map((n) => n.category));
       const t = tabs('diger', sportKeys([...upcoming, ...results], extra));
       const f = byTab(state.tab.diger);
       const cat = state.tab.diger;
       const news = allNews(d).filter((n) => !isFoot(n) && sportOn(n.category) && (cat === 'all' || cat === 'fav' || n.category === cat)).slice(0, 6);
       const bz = buzzCards(d, (m) => vis(m) && f(m), 3);
       const up = upcoming.filter(f); const rs = results.filter(f);
-      const nc = (d.notConnected || []).filter((x) => sportOn(x.sport) && (cat === 'all' || cat === 'fav' || x.sport === cat));
-      const sn = (d.seasonNotes || []).filter((x) => sportOn(x.sport) && (cat === 'all' || cat === 'fav' || x.sport === cat));
       return `<div><h1>Diğer Sporlar</h1>${t}</div>
         <div><h2>Maçlar</h2>${up.length ? grouped(up, 'o-today', {}) : '<p class="hint">Maç yok.</p>'}</div>
         <div><h2>Sonuçlar</h2>${rs.length ? grouped(rs, 'o-res', { detail: true }) : '<p class="hint">Biten maç yok.</p>'}</div>
-        ${bz || news.length ? `<div><h2>Gündem</h2>${bz}${news.length ? newsList(news) : ''}</div>` : ''}
-        ${sn.map((x) => `<p class="hint">${esc(x.name)}: ${esc(x.note)}.</p>`).join('')}
-        ${nc.length ? `<p class="hint">Veri yok: ${esc(nc.map((x) => `${x.name}${x.note ? ` (${x.note})` : ''}`).join('; '))}.</p>` : ''}`;
+        ${bz || news.length ? `<div><h2>Gündem</h2>${bz}${news.length ? newsList(news) : ''}</div>` : ''}`;
     },
     tercihler() {
       const sw = (id, label, on, desc = '') => `<label class="sw"><span>${label}${desc ? `<small>${desc}</small>` : ''}</span><input type="checkbox" data-pref="${id}" ${on ? 'checked' : ''}></label>`;
