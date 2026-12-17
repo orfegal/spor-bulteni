@@ -281,6 +281,7 @@ h3::after { content: ""; flex: 1; height: 1px; background: linear-gradient(90deg
 /* ---------------- Günün Yorumu ---------------- */
 .badge { display: inline-block; margin-left: 8px; padding: 3px 8px 2px; border-radius: 6px; background: var(--star); color: var(--on-star); font: 700 14px/1 var(--display); letter-spacing: .04em; vertical-align: 4px; }
 .daily h2 { justify-content: flex-start; }
+.yozet { margin: 0 0 14px; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--line); border-left: 3px solid var(--star); background: rgba(var(--bg-rgb),.55); color: var(--text); font-size: 15px; line-height: 1.55; max-width: 75ch; }
 .ylist { display: grid; gap: 12px; }
 .yc { position: relative; overflow: hidden; padding: 14px 16px; border-radius: 16px; background: linear-gradient(180deg, var(--bg2), var(--bg0)); border: 1px solid var(--line); transition: transform .3s var(--ease), border-color .3s, box-shadow .3s; }
 .yc::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: linear-gradient(var(--star), var(--accent2)); opacity: .8; }

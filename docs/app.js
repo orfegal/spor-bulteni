@@ -249,6 +249,28 @@
       ${noteBody(m, it.text)}
     </article>`;
   }
+  // Günün Yorumu özeti: tek paragraf, önce Türk takımları (tüm branşlar, futbol önce), sonra öne çıkan diğer futbol maçları.
+  // Yalnızca verideki saat, durum, skor ve "Veriye göre" sonucundan kurulur.
+  function dailySummary(y) {
+    const today = trYmd(Date.now());
+    const cur = (it) => allMatches().find((x) => x.id === it.id) || it;
+    const st = (m) => {
+      const sc = m.home.score != null && m.away.score != null ? `${m.home.score}–${m.away.score}` : '';
+      if (m.status === 'live') return sc ? `şu an ${sc}` : 'başladı';
+      if (m.status === 'post') return sc ? `bitti, ${sc}` : 'bitti';
+      if (m.status === 'postponed') return 'ertelendi';
+      return hm.format(new Date(m.start));
+    };
+    const vd = (m) => { const v = (m.note || []).find((x) => x.startsWith('Veriye göre:')); return m.status === 'pre' && v ? `; veriye göre ${v.slice(13).replace(/\.$/, '')}` : ''; };
+    const one = (m) => `${m.home.name} – ${m.away.name} ${st(m)} (${m.competition})${vd(m)}`;
+    const tr = allMatches().filter((m) => m.kind === 'versus' && m.turkish && sportOn(m.sport) && trYmd(ts(m)) === today)
+      .sort((a, b) => isFoot(b) - isFoot(a) || ts(a) - ts(b)).slice(0, 4);
+    const others = y.items.filter((it) => !it.turkish).slice(0, 3).map(cur);
+    const parts = [`Bugün ${y.items.length} futbol maçı var.`];
+    parts.push(tr.length ? `Türk takımları: ${tr.map(one).join('. ')}.` : 'Bugün Türk takımı maçı yok.');
+    if (others.length) parts.push(`Öne çıkan diğer maçlar: ${others.map((m) => `${m.home.name} – ${m.away.name} ${st(m)}`).join(', ')}.`);
+    return `<p class="yozet">${esc(parts.join(' '))}</p>`;
+  }
   function dailyBlock(d) {
     const y = d.daily; const now = Date.now(); const p = trParts(now);
     const head = (extra) => `<div class="daily"><h2>Günün Yorumu</h2>${extra}`;
@@ -260,9 +282,10 @@
       return head('<p class="hint">Yorum birazdan burada.</p></div>');
     }
     if (!y.items.length) return head('<p class="hint">Bugün maç yok.</p></div>');
+    const sum = dailySummary(y);
     const favs = y.items.filter((it) => isFav(it) || isFollowed(it)).sort((a, b) => ts(a) - ts(b)).slice(0, 8);
     const rest = y.items.filter((it) => !favs.includes(it)).slice(0, favs.length ? Math.max(2, 6 - favs.length) : 6);
-    return head(`
+    return head(`${sum}
       ${favs.length ? `<h3>★ Favorilerin</h3><div class="ylist">${favs.map(dailyCard).join('')}</div>` : ''}
       ${rest.length ? `${favs.length ? '<h3>Diğer maçlar</h3>' : ''}<div class="ylist">${rest.map(dailyCard).join('')}</div>` : ''}
     </div>`);
