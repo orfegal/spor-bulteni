@@ -48,7 +48,7 @@
   }
 
   // ================= Tercihler (yalnızca bu tarayıcıda saklanır) =================
-  const DEFAULTS = { sports: { basketball: true, tennis: true, motorsport: true, other: true }, teams: [], follow: [], turkeyFirst: true, theme: 'gece' };
+  const DEFAULTS = { sports: { basketball: true, tennis: true, motorsport: true, other: true }, teams: [], follow: [], turkeyFirst: true };
   function loadPrefs() {
     try { const p = JSON.parse(localStorage.getItem(KEY) || 'null'); if (p) return { ...DEFAULTS, ...p, sports: { ...DEFAULTS.sports, ...p.sports } }; } catch { /* depolama kapalı olabilir */ }
     return JSON.parse(JSON.stringify(DEFAULTS));
@@ -59,14 +59,14 @@
   // ================= Temalar =================
   // [kimlik, ad, açıklama, tarayıcı çubuğu rengi]
   const THEMES = [
+    ['altin', 'Altın Gece', 'Antrasit zemin, altın gradyan ve parıltı (varsayılan)', '#141519'],
     ['gece', 'Gece Maçı', 'Koyu çim yeşili, sarı ve kırmızı vurgu', '#07120d'],
     ['lacivert', 'Lacivert Arena', 'Gece mavisi, altın sarısı vurgu', '#070b18'],
     ['derbi', 'Kırmızı Derbi', 'Koyu bordo, kırmızı ve kehribar', '#0d0809'],
-    ['altin', 'Siyah Altın', 'Siyah zemin, altın vurgu', '#0a0a0a'],
     ['gunduz', 'Gündüz', 'Açık renk, gün ışığında okunaklı', '#f3f5f2'],
   ];
   function applyTheme() {
-    const t = THEMES.find((x) => x[0] === prefs.theme) || THEMES[0];
+    const t = THEMES.find((x) => x[0] === prefs.themeSel) || THEMES[0]; // seçim yoksa varsayılan: Altın Gece
     document.documentElement.setAttribute('data-theme', t[0]);
     const mc = document.querySelector('meta[name="theme-color"]'); if (mc) mc.setAttribute('content', t[3]);
   }
@@ -324,7 +324,7 @@
           <button class="btn" type="button" data-reset="follow">Takip edilen maçları temizle</button>
           <button class="btn" type="button" data-reset="all">Tüm tercihleri sıfırla</button></div>
         <div class="pref"><h2>Tema</h2><p>Sitenin renklerini seç. Seçimin bu tarayıcıda saklanır.</p>
-          <div class="themes" role="radiogroup" aria-label="Tema">${THEMES.map(([id, name, desc]) => `<button class="th" type="button" role="radio" data-theme-set="${id}" aria-checked="${(prefs.theme || 'gece') === id}">
+          <div class="themes" role="radiogroup" aria-label="Tema">${THEMES.map(([id, name, desc]) => `<button class="th" type="button" role="radio" data-theme-set="${id}" aria-checked="${(THEMES.find((x) => x[0] === prefs.themeSel) || THEMES[0])[0] === id}">
             <span class="pv pv-${id}" aria-hidden="true"><i></i><i></i><i></i></span><b>${name}</b><small>${desc}</small></button>`).join('')}</div></div>`;
     },
   };
@@ -492,7 +492,7 @@
       savePrefs(); $('team-chips').innerHTML = teamChips(); return;
     }
     const th = e.target.closest('[data-theme-set]');
-    if (th) { prefs.theme = th.dataset.themeSet; savePrefs(); applyTheme(); render(false); return; }
+    if (th) { prefs.themeSel = th.dataset.themeSet; savePrefs(); applyTheme(); render(false); return; }
     const rs = e.target.closest('[data-reset]');
     if (rs) {
       if (rs.dataset.reset === 'follow') prefs.follow = [];

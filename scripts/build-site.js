@@ -19,7 +19,7 @@ buildBulletin(new Date(), { prevDaily }).then((data) => {
   }
   fs.mkdirSync(out, { recursive: true });
   const html = fs.readFileSync(path.join(root, 'public', 'index.html'), 'utf8')
-    .replace('<html lang="tr">', '<html lang="tr" data-src="data.json">')
+    .replace('<html lang="tr"', '<html lang="tr" data-src="data.json"')
     .replace('href="/styles.css"', 'href="styles.css"')
     .replace('src="/app.js"', 'src="app.js"')
     // Güvenlik: GitHub Pages HTTP başlığı ayarlamaya izin vermediği için politika meta etiketleriyle verilir.

@@ -80,8 +80,8 @@ gösterilir; favori yoksa "Türkiye'de günün en çok ilgi gören maçları" (i
 ligin önemi) + Türkçe haberlerde anılma sayısı × 6. **Bahis oynanma verisi değildir**; bu veri için güvenilir, erişilebilir bir kaynak
 bağlanmadı. 08:00'den önce yorum yerine geri sayım görünür.
 
-**Temalar:** Tercihlerim sayfasının en altından 5 tema seçilir: Gece Maçı (varsayılan), Lacivert Arena, Kırmızı Derbi,
-Siyah Altın ve Gündüz (açık renk). Renkler `styles.css` içindeki CSS değişkenleridir; tema `<html data-theme>` ile uygulanır ve seçim
+**Temalar:** Tercihlerim sayfasının en altından 5 tema seçilir: Altın Gece (varsayılan: antrasit zemin, altın gradyan
+butonlar ve altın kenar parıltıları, yüzen alt menü), Gece Maçı, Lacivert Arena, Kırmızı Derbi ve Gündüz (açık renk). Renkler `styles.css` içindeki CSS değişkenleridir; tema `<html data-theme>` ile uygulanır ve seçim
 tarayıcıda saklanır. Giriş bölümü (saha ve saat) her temada koyu kalır.
 
 **Saat:** Ana sayfadaki sahanın orta yuvarlağı Türkiye saatini gösteren bir kadrandır (akrep, yelkovan, saniye ve dijital gösterge).
