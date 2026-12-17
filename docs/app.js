@@ -100,8 +100,13 @@
 
   // ================= Parçalar =================
   function row(m, { detail = false, countdownOn = false } = {}) {
-    let t = esc(when(m.start)); let cls = 't';
-    if (m.status === 'live') { t = `CANLI${m.statusText && m.statusText !== 'Canlı' ? ` ${esc(m.statusText)}` : ''}`; cls += ' live'; }
+    let t = esc(when(m.start)); let cls = 't'; let longSt = '';
+    if (m.status === 'live') {
+      // Sol sütun dar: yalnızca kısa durum (67', İY, 1. set) orada; uzun durum takımların altına yazılır
+      const stx = m.statusText && m.statusText !== 'Canlı' ? m.statusText : '';
+      if (stx.length > 8) longSt = stx;
+      t = `CANLI${stx && !longSt ? ` ${esc(stx)}` : ''}`; cls += ' live';
+    }
     else if (m.status === 'postponed') t = 'Ertelendi';
     else if (m.status === 'canceled') t = 'İptal';
     let teams; let score = '';
@@ -116,6 +121,7 @@
       if (m.kind === 'event' && m.podium && m.podium.length) d = m.podium.map((p) => `${p.pos}. ${p.name}`).join(' · ');
       else if (m.info && /^(⚽|En skorer|Kazanan|Setler)/.test(m.info)) d = m.info;
     }
+    if (longSt) d = d ? `${longSt} · ${d}` : longSt;
     const cd = countdownOn && m.status === 'pre' ? ` <span class="cd" data-start="${esc(m.start)}">${countdown(m.start)}</span>` : '';
     const fl = isFollowed(m);
     return `<div class="row${isFav(m) ? ' fav' : ''}${m.status === 'live' ? ' is-live' : ''}" data-id="${esc(m.id)}">
