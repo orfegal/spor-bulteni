@@ -527,7 +527,7 @@
       ...d.matches.results.filter(isFoot).sort((a, b) => rank(b) - rank(a))]
       .filter((m) => m.kind === 'versus' && m.home.score != null).slice(0, 16);
     if (!pick.length) { el.textContent = ''; return; }
-    const item = (m) => `<span>${m.status === 'live' ? `<span class="tl">${esc(m.statusText || 'CANLI')}</span> ` : `<span class="tc">${ICON[m.sport] || ''} ${esc(m.competition)}</span>`}${esc(m.home.name)} <b>${esc(m.home.score)} – ${esc(m.away.score)}</b> ${esc(m.away.name)}</span>`;
+    const item = (m) => `<span>${m.status === 'live' ? '<span class="tl">CANLI</span> ' : `<span class="tc">${ICON[m.sport] || ''} ${esc(m.competition)}</span>`}${esc(m.home.name)} <b>${esc(m.home.score)} – ${esc(m.away.score)}</b> ${esc(m.away.name)}</span>`;
     const one = pick.map(item).join('');
     el.innerHTML = `<div class="ticker-track"><span class="ticker-set">${one}</span><span class="ticker-set" aria-hidden="true">${one}</span></div>`;
     el.firstChild.style.setProperty('--dur', `${Math.max(30, pick.length * 6)}s`);
