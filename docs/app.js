@@ -3,7 +3,7 @@
   // ================= Ayarlar ve yardımcılar =================
   const TZ = 'Europe/Istanbul';
   // Uygulama futbol odaklıdır; diğer branşlar ayrı "Diğer Sporlar" sayfasında yer alır.
-  const OTHER = { basketball: 'Basketbol', volleyball: 'Voleybol', tennis: 'Tenis', motorsport: 'Motor Sporları', other: 'Diğer' };
+  const OTHER = { basketball: 'Basketbol', volleyball: 'Voleybol', tennis: 'Tenis', motorsport: 'Motor Sporları', handball: 'Hentbol', baseball: 'Beyzbol', other: 'Diğer' };
   const PAGES = ['ana', 'canli', 'maclar', 'sonuclar', 'haberler', 'diger', 'tercihler'];
   const isFoot = (x) => (x.sport || x.category) === 'football';
   const PER_LEAGUE = 5;
@@ -21,7 +21,7 @@
 
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   // Ziyaretçi başka siteye yönlendirilmez: sitede dış bağlantı yoktur.
-  const ICON = { football: '⚽', basketball: '🏀', volleyball: '🏐', tennis: '🎾', motorsport: '🏎️', other: '🥊' };
+  const ICON = { football: '⚽', basketball: '🏀', volleyball: '🏐', handball: '🤾', baseball: '⚾', tennis: '🎾', motorsport: '🏎️', other: '🥊' };
   const comp = (m) => `<span class="ico" aria-hidden="true">${ICON[m.sport] || '🏅'}</span>${esc(m.competition)}`;
   const f = (o) => new Intl.DateTimeFormat('tr-TR', { timeZone: TZ, ...o });
   const hm = f({ hour: '2-digit', minute: '2-digit' });
@@ -54,7 +54,7 @@
   }
 
   // ================= Tercihler (yalnızca bu tarayıcıda saklanır) =================
-  const DEFAULTS = { sports: { basketball: true, volleyball: true, tennis: true, motorsport: true, other: true }, teams: [], follow: [], turkeyFirst: true, notify: false, notifyAll: false };
+  const DEFAULTS = { sports: { basketball: true, volleyball: true, tennis: true, motorsport: true, handball: false, baseball: false, other: true }, teams: [], follow: [], turkeyFirst: true, notify: false, notifyAll: false };
   function loadPrefs() {
     try { const p = JSON.parse(localStorage.getItem(KEY) || 'null'); if (p) return { ...DEFAULTS, ...p, sports: { ...DEFAULTS.sports, ...p.sports } }; } catch { /* depolama kapalı olabilir */ }
     return JSON.parse(JSON.stringify(DEFAULTS));
@@ -392,7 +392,7 @@
       const upcoming = [...d.matches.live, ...d.matches.upcoming].filter(vis);
       const results = d.matches.results.filter(vis);
       // Haberi ya da "veri yok" notu olan branşın da sekmesi olur (ör. maç verisi sınırlı voleybol)
-      const extra = new Set([...allNews(d).map((n) => n.category), ...(d.notConnected || []).map((x) => x.sport)]);
+      const extra = new Set([...allNews(d).map((n) => n.category), ...(d.notConnected || []).map((x) => x.sport), ...(d.seasonNotes || []).map((x) => x.sport)]);
       const t = tabs('diger', sportKeys([...upcoming, ...results], extra));
       const f = byTab(state.tab.diger);
       const cat = state.tab.diger;
@@ -400,10 +400,12 @@
       const bz = buzzCards(d, (m) => vis(m) && f(m), 3);
       const up = upcoming.filter(f); const rs = results.filter(f);
       const nc = (d.notConnected || []).filter((x) => sportOn(x.sport) && (cat === 'all' || cat === 'fav' || x.sport === cat));
+      const sn = (d.seasonNotes || []).filter((x) => sportOn(x.sport) && (cat === 'all' || cat === 'fav' || x.sport === cat));
       return `<div><h1>Diğer Sporlar</h1>${t}</div>
         <div><h2>Maçlar</h2>${up.length ? grouped(up, 'o-today', {}) : '<p class="hint">Maç yok.</p>'}</div>
         <div><h2>Sonuçlar</h2>${rs.length ? grouped(rs, 'o-res', { detail: true }) : '<p class="hint">Biten maç yok.</p>'}</div>
         ${bz || news.length ? `<div><h2>Gündem</h2>${bz}${news.length ? newsList(news) : ''}</div>` : ''}
+        ${sn.map((x) => `<p class="hint">${esc(x.name)}: ${esc(x.note)}.</p>`).join('')}
         ${nc.length ? `<p class="hint">Veri yok: ${esc(nc.map((x) => `${x.name}${x.note ? ` (${x.note})` : ''}`).join('; '))}.</p>` : ''}`;
     },
     tercihler() {
@@ -422,7 +424,7 @@
             <span class="pv pv-${id}" aria-hidden="true"><i></i><i></i><i></i></span><b>${name}</b><small>${desc}</small></button>`).join('')}</div>`)}
           ${card('🧭', 'İçerik', `
             ${sw('turkeyFirst', 'Türkiye maçları önde', prefs.turkeyFirst)}
-            <h3 class="pref-sub">Diğer sporlar</h3>
+            <h3 class="pref-sub">Diğer sporlar</h3><p>Hentbol ve beyzbol açılmadıkça hiçbir yerde görünmez.</p>
             ${Object.entries(OTHER).map(([k, l]) => sw(`sport:${k}`, l, sportOn(k))).join('')}`)}
           ${card('↺', 'Sıfırla', `<p>${nTxt}.</p><div class="pref-btns">
             <button class="btn" type="button" data-reset="follow">☆ maçları temizle</button>
@@ -437,7 +439,7 @@
     const q = state.teamQuery.trim().toLocaleLowerCase('tr');
     const byComp = new Map(); const names = new Map(); const tr = new Map(); const sportOf = new Map();
     for (const m of allMatches()) {
-      if (m.kind !== 'versus' || m.sport === 'tennis' || m.sport === 'other') continue;
+      if (m.kind !== 'versus' || m.sport === 'tennis' || m.sport === 'other' || !sportOn(m.sport)) continue;
       if (!byComp.has(m.competition)) byComp.set(m.competition, { sport: m.sport, teams: new Map() });
       for (const s of [m.home, m.away]) {
         byComp.get(m.competition).teams.set(s.fullName, s.name); names.set(s.fullName, s.name); sportOf.set(s.fullName, m.sport);
