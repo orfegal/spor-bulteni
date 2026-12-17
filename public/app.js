@@ -223,7 +223,7 @@
   }
   function dailyBlock(d) {
     const y = d.daily; const now = Date.now(); const p = trParts(now);
-    const head = (extra) => `<div class="daily"><h2>Günün Yorumu <span class="badge">08:00</span></h2>${extra}`;
+    const head = (extra) => `<div class="daily"><h2>Günün Yorumu</h2>${extra}`;
     if (!y || y.date !== trYmd(now)) {
       if (Number(p.hour) < 8) {
         const left = Math.max(0, (8 - Number(p.hour)) * 60 - Number(p.minute));
@@ -234,8 +234,7 @@
     if (!y.items.length) return head('<p class="hint">Bugün maç yok.</p></div>');
     const favs = y.items.filter((it) => isFav(it) || isFollowed(it)).sort((a, b) => ts(a) - ts(b)).slice(0, 8);
     const rest = y.items.filter((it) => !favs.includes(it)).slice(0, favs.length ? Math.max(2, 6 - favs.length) : 6);
-    const madeAt = hm.format(new Date(y.generatedAt));
-    return head(`${sub(`Hazırlandı: ${madeAt} · Skorlar canlı`)}
+    return head(`
       ${favs.length ? `<h3>★ Favorilerin</h3><div class="ylist">${favs.map(dailyCard).join('')}</div>` : '<p class="hint">Takım seçersen yorum senin maçlarınla başlar. <a href="#tercihler">Takım seç</a></p>'}
       ${rest.length ? `<h3>Günün öne çıkan maçları</h3><div class="ylist">${rest.map(dailyCard).join('')}</div>` : ''}
     </div>`);
