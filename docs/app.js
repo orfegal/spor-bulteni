@@ -416,20 +416,22 @@
         ${card('⭐', 'Favori takımlar', `<p>Favori takımların maçları her yerde önce gelir; bildirim ve özet onlara göre çalışır.</p>
           <input class="search" id="team-q" type="search" placeholder="Takım ara (ör. Galatasaray)" value="${esc(state.teamQuery)}" autocomplete="off">
           <div id="team-chips">${teamChips()}</div>`, ' pref-teams')}
-        <div class="pref-grid">
+        <div class="pref-grid"><div class="pref-col">
           ${card('🔔', 'Bildirim', `
             ${sw('notify', 'Gol bildirimi', prefs.notify, `Gol, başlama ve bitiş. Site açıkken gelir.${!HAS_N ? ' Bu tarayıcıda yalnızca ekranda çıkar.' : Notification.permission === 'denied' ? ' Tarayıcı izni kapalı; ayarlardan aç.' : ''}`)}
             ${sw('notifyAll', 'Tüm canlı maçlar', prefs.notifyAll, 'Kapalıysa yalnızca favori ve ☆ maçlar.')}`)}
+          ${card('🧭', 'İçerik', `
+            <p>Yalnızca açık olan sporların maçları, haberleri ve bildirimleri gösterilir. Futbol her zaman açıktır.</p>
+            ${sw('turkeyFirst', 'Türkiye maçları önde', prefs.turkeyFirst)}
+            <h3 class="pref-sub">Gösterilen sporlar</h3>
+            ${Object.entries(OTHER).map(([k, l]) => sw(`sport:${k}`, `${ICON[k] || ''} ${l}`, sportOn(k), k === 'handball' || k === 'baseball' ? 'Varsayılan olarak kapalı.' : '')).join('')}`)}
+          </div><div class="pref-col">
           ${card('🎨', 'Görünüm', `<div class="themes" role="radiogroup" aria-label="Tema">${THEMES.map(([id, name, desc]) => `<button class="th" type="button" role="radio" data-theme-set="${id}" aria-checked="${(THEMES.find((x) => x[0] === prefs.themeSel) || THEMES[0])[0] === id}">
             <span class="pv pv-${id}" aria-hidden="true"><i></i><i></i><i></i></span><b>${name}</b><small>${desc}</small></button>`).join('')}</div>`)}
-          ${card('🧭', 'İçerik', `
-            ${sw('turkeyFirst', 'Türkiye maçları önde', prefs.turkeyFirst)}
-            <h3 class="pref-sub">Diğer sporlar</h3><p>Hentbol ve beyzbol açılmadıkça hiçbir yerde görünmez.</p>
-            ${Object.entries(OTHER).map(([k, l]) => sw(`sport:${k}`, l, sportOn(k))).join('')}`)}
           ${card('↺', 'Sıfırla', `<p>${nTxt}.</p><div class="pref-btns">
             <button class="btn" type="button" data-reset="follow">☆ maçları temizle</button>
             <button class="btn" type="button" data-reset="all">Hepsini sıfırla</button></div>`)}
-        </div>`;
+        </div></div>`;
     },
   };
 
@@ -596,7 +598,7 @@
     if (!state.data) return out;
     const now = Date.now();
     for (const m of [...state.data.matches.live, ...state.data.matches.upcoming]) {
-      if (m.kind !== 'versus') continue;
+      if (m.kind !== 'versus' || !sportOn(m.sport)) continue;
       if (!(m.status === 'live' || (m.status === 'pre' && ts(m) <= now + 60e3 && ts(m) > now - 4 * 3600e3))) continue;
       if (/^espn-/.test(m.id) && m.league) out.leagues.add(m.league);
       else if (/^el-[A-Z]\d{4}_\d+$/.test(m.id)) out.el.push(m);
@@ -723,7 +725,7 @@
     box.appendChild(el); setTimeout(() => el.remove(), 7000);
   }
   const mine = (m) => isFav(m) || isFollowed(m);
-  const wants = (m) => mine(m) || (prefs.notify && prefs.notifyAll && isFoot(m));
+  const wants = (m) => sportOn(m.sport) && (mine(m) || (prefs.notify && prefs.notifyAll && isFoot(m)));
   function announce(m, before) {
     if (!wants(m)) return;
     const sc = `${m.home.name} ${m.home.score ?? ''}–${m.away.score ?? ''} ${m.away.name}`;
@@ -868,6 +870,7 @@
     }
     if (p.startsWith('sport:')) prefs.sports[p.slice(6)] = e.target.checked; else prefs[p] = e.target.checked;
     savePrefs();
+    if (p.startsWith('sport:')) render(false);
   });
   document.addEventListener('toggle', (e) => {
     const k = e.target.dataset && e.target.dataset.acc; if (k == null) return;

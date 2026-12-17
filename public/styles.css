@@ -392,7 +392,8 @@ h3 .ico { font-size: 15px; }
 .pref h2 { display: flex; align-items: center; justify-content: flex-start; gap: 10px; margin: 0 0 8px; font-size: 22px; }
 .pi { display: inline-grid; place-items: center; width: 34px; height: 34px; border-radius: 10px; background: var(--bg3); border: 1px solid var(--line); font-size: 17px; flex: none; }
 .pref-lead { margin: 4px 0 0; color: var(--muted); font-size: 14px; }
-.pref-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; align-items: start; }
+.pref-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 16px; align-items: start; }
+@media (max-width: 760px) { .pref-grid { grid-template-columns: 1fr; } }
 .pref-grid .pref { margin-top: 16px; }
 .pref-sub { margin: 16px 0 8px; font-size: 13px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); font-weight: 600; }
 .pref-btns { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
