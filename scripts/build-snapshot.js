@@ -23,6 +23,7 @@ window.fetch = async (u) => { if (String(u).startsWith('/api/bulletin')) return 
 `;
   const banner = `<p class="note" role="note">Bu sayfa ${stamp} (TSİ) itibarıyla gerçek kaynaklardan alınan verilerle hazırlandı; kendiliğinden güncellenmez.</p>`;
   html = html
+    .replace('<html lang="tr"', '<html lang="tr" data-site="https://orfegal.github.io/spor-bulteni/"')
     .replace('<link rel="stylesheet" href="/styles.css">', () => `<style>${css}\n#refresh{display:none}</style>`)
     .replace('  <script src="/app.js" defer></script>\n', '')
     .replace('<title>Günün Spor Bülteni</title>', '<title>Günün Spor Bülteni</title>\n  <meta name="claude:search" content="Koyu temalı, sade ve çok sayfalı günlük spor bülteni: ana sayfa özeti, haberlerde en çok anılan gündemdeki maçlar, bugünün maçları, sonuçlar ve haberler. Ziyaretçi branş ve favori takım seçer, maçları yıldızla takip eder. Mobilde alt sekme çubuğu olan bir skor ve haber uygulaması.">')

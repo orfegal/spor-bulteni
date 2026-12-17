@@ -2,7 +2,7 @@
 <html lang="tr" data-src="data.json" data-theme="altin">
 <head>
   <meta charset="utf-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'; upgrade-insecure-requests">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src 'self'; frame-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'; upgrade-insecure-requests">
   <meta name="referrer" content="strict-origin-when-cross-origin">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark">
@@ -24,7 +24,7 @@
         </span>
       </a>
       <div class="upd">
-        <time class="dclock" id="dclock" title="Türkiye saati"><span id="dc-hm">--<span class="col">:</span>--</span><span class="sec" id="dc-s">:--</span></time>
+        <time class="dclock" title="Türkiye saati"><span class="dc-hm">--<span class="col">:</span>--</span><span class="sec dc-s">:--</span></time>
         <button id="refresh" type="button" aria-label="Yenile" title="Yenile">
           <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M12 4a8 8 0 0 1 7.75 6h-2.1A6 6 0 1 0 18 14h2.05A8 8 0 1 1 12 4Zm5 0h4v4l-1.4-1.4L17 4Z"/></svg>
         </button>
@@ -35,7 +35,7 @@
       <a href="#ana" data-page="ana"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11 12 4l8 7v9h-5v-6H9v6H4z"/></svg><span class="long">Ana Sayfa</span><span class="short">Ana</span></a>
       <a href="#maclar" data-page="maclar"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/></svg><span>Maçlar</span></a>
       <a href="#sonuclar" data-page="sonuclar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4 10-10"/></svg><span>Sonuçlar</span></a>
-      <a href="#haberler" data-page="haberler"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14v14H5zM8 9h8M8 12h8M8 15h5"/></svg><span>Haberler</span></a>
+      <a href="#haberler" data-page="haberler"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14v14H5zM8 9h8M8 12h8M8 15h5"/></svg><span>Gündem</span></a>
       <a href="#diger" data-page="diger"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M4.5 9.5c4 1 11 1 15 0M4.5 14.5c4-1 11-1 15 0M12 4c-2.5 4-2.5 12 0 16"/></svg><span class="long">Diğer Sporlar</span><span class="short">Diğer</span></a>
       <a href="#tercihler" data-page="tercihler"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg><span class="long">Tercihlerim</span><span class="short">Tercihler</span></a>
     </nav>

@@ -170,7 +170,8 @@
   --on-star: #ffffff;
 }
 /* Giriş (saha) bölümü her temada koyu kalır; içindeki yazılar açık renktir */
-.hero { --text: #f3f6f4; --text2: #dfe7e2; --muted: #c4d0c9; --line: rgba(255,255,255,.14); }
+.hero { --text: #f3f6f4; --text2: #dfe7e2; --muted: #c4d0c9; --line: rgba(255,255,255,.14); color: var(--text); }
+.hero .dclock { background: rgba(var(--hero-rgb),.72); }
 * { box-sizing: border-box; min-width: 0; }
 html { scroll-padding-top: 120px; }
 body { margin: 0; background: var(--bg); color: var(--text); font: 15.5px/1.55 var(--body); -webkit-font-smoothing: antialiased; overflow-x: clip; }
@@ -392,6 +393,38 @@ h3 .ico { font-size: 15px; }
 
 .foot { max-width: 860px; margin: 0 auto; padding: 14px 18px 40px; color: var(--faint); font-size: 13px; border-top: 1px solid var(--line2); }
 .foot p { margin: 4px 0; }
+
+/* ---------------- Widget (widget.html, <iframe> ile gömülür) ---------------- */
+/* Zemin temanın rengidir (koyu temalı çerçeve açık sayfada saydam gösterilemez); kart çerçeveyi tümüyle doldurur.
+   Gömme kodundaki border-radius çerçevenin köşelerini yuvarlar. */
+html:has(body.wmode), body.wmode { background: var(--bg); height: 100%; }
+.wmode::before, .wmode::after { display: none; }
+.wmode .top, .wmode .foot, .wmode #alerts:empty, .wmode .ticker { display: none; }
+.wmode .page { max-width: none; padding: 0; height: 100%; }
+.wmode .view { display: flex; flex-direction: column; gap: 6px; height: 100%; padding: 6px 6px 4px; }
+.wmode .view > * { margin: 0; }
+.wmode .hero { flex: 1 1 auto; display: flex; flex-direction: column; justify-content: center; margin: 0; padding: 16px 18px; border-radius: 14px; box-shadow: none !important; }
+.wmode .view.enter > * { animation-delay: 0s; }
+.w-top { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 4px; }
+.w-brand { font: 700 15px/1 var(--display); letter-spacing: .06em; text-transform: uppercase; color: var(--star); }
+.wmode .hero h1 { font-size: 30px; margin: 4px 0 6px; }
+.w-next { flex: 0 0 auto; padding: 2px 12px; border-radius: 14px; background: var(--bg2); border: 1px solid var(--line2); }
+.w-next .row { grid-template-columns: 74px 1fr auto 32px; margin: 0 -6px; padding: 7px 6px; font-size: 14.5px; }
+.w-foot { flex: 0 0 auto; display: flex; justify-content: space-between; gap: 10px; padding: 0 8px; font-size: 12px; color: var(--faint); }
+.w-foot a { color: var(--star); font-weight: 600; }
+@media (max-width: 420px) {
+  .wmode .hero { padding: 12px 14px; border-radius: 16px; }
+  .wmode .hero h1 { font-size: 24px; }
+  .wmode .hero .lead { font-size: 14px; }
+  .wmode .stats { margin-top: 8px; gap: 6px; }
+  .wmode .stat { padding: 6px 8px; } .wmode .stat b { font-size: 22px; }
+  .w-next .row { grid-template-columns: 46px 1fr auto 28px; gap: 6px; font-size: 13.5px; }
+}
+/* Tercihlerim > Widget */
+.w-prev { margin: 10px 0; max-width: 520px; }
+.w-prev iframe { display: block; width: 100%; border: 0; border-radius: 18px; }
+.w-code { display: block; width: 100%; max-width: 520px; margin: 0 0 10px; padding: 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--text2); font: 12px/1.45 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; resize: none; }
+.pref a.btn { display: inline-flex; align-items: center; text-decoration: none; color: var(--text); font-size: 14px; }
 
 /* ---------------- Tema seçimi ---------------- */
 .themes { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }

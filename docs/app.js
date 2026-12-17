@@ -11,8 +11,14 @@
   const KEY = 'spor-bulteni-tercihler-v1';
   const $ = (id) => document.getElementById(id);
 
-  // Tıklama tuzağına (clickjacking) karşı: yayınlanan site başka bir sayfanın içine gömülürse içerik gösterilmez.
-  if (document.documentElement.dataset.src && window.top !== window.self) {
+  // Widget (widget.html): saat ve günün özeti kartı; başka sitelere <iframe> ile eklenebilir.
+  const WIDGET = document.documentElement.dataset.mode === 'widget';
+  const QS = new URLSearchParams(location.search);
+  // Tek dosyalık anlık görüntüde widget kodu yayındaki siteyi gösterir (data-site)
+  const SITE = document.documentElement.dataset.site || '';
+  // Tıklama tuzağına (clickjacking) karşı: ana site başka bir sayfanın içine gömülürse içerik gösterilmez.
+  // Tek istisna widget'tır: içinde form, hesap ya da ayar yoktur.
+  if (!WIDGET && document.documentElement.dataset.src && window.top !== window.self) {
     document.body.textContent = 'Bu sayfa yalnızca kendi adresinde açılabilir.';
     return;
   }
@@ -65,13 +71,15 @@
     ['gunduz', 'Gündüz', 'Açık renk', '#f3f5f2'],
   ];
   function applyTheme() {
-    const t = THEMES.find((x) => x[0] === prefs.themeSel) || THEMES[0]; // seçim yoksa varsayılan: Altın Gece
+    // Widget'ta ?tema=gece gibi bir parametre önceliklidir; yoksa ziyaretçinin seçimi, o da yoksa Altın Gece
+    const want = WIDGET && THEMES.some((x) => x[0] === QS.get('tema')) ? QS.get('tema') : prefs.themeSel;
+    const t = THEMES.find((x) => x[0] === want) || THEMES[0];
     document.documentElement.setAttribute('data-theme', t[0]);
     const mc = document.querySelector('meta[name="theme-color"]'); if (mc) mc.setAttribute('content', t[3]);
   }
   applyTheme();
 
-  const state = { data: null, page: 'ana', tab: {}, open: new Set(), timer: null, busy: false, prevScores: new Map(), changed: new Set(), teamQuery: '', notes: new Set() };
+  const state = { data: null, page: 'ana', tab: {}, open: new Set(), timer: null, busy: false, prevScores: new Map(), changed: new Set(), teamQuery: '', notes: new Set(), wMatches: true };
 
   // ================= Veri yardımcıları =================
   const allMatches = () => (state.data ? [...state.data.matches.live, ...state.data.matches.upcoming, ...state.data.matches.results] : []);
@@ -235,7 +243,37 @@
     </div>`);
   }
 
+  // Günün özeti kartı (ana sayfa ve widget)
+  const CLOCK = '<time class="dclock" title="Türkiye saati"><span class="dc-hm">--<span class="col">:</span>--</span><span class="sec dc-s">:--</span></time>';
+  function hero(d, live) {
+    const todayCount = [...d.matches.live, ...d.matches.upcoming].filter(isFoot).length;
+    const stat = (n, l, c = '') => `<div class="stat${c}"><b data-n="${n}">${n}</b><span>${l}</span></div>`;
+    return `<section class="hero"><div class="pitch" aria-hidden="true"></div>
+        ${WIDGET ? `<div class="w-top"><span class="w-brand">Spor Bülteni</span>${CLOCK}</div>` : ''}
+        <h1>Günün Özeti</h1><p class="lead">${summary(d)}</p>
+        <div class="stats">${live.length ? stat(live.length, 'Canlı', ' live') : ''}${stat(todayCount, 'Maç')}${stat(d.matches.results.filter(isFoot).length, 'Sonuç')}${stat(allNews(d).filter(isFoot).length, 'Haber')}</div>
+      </section>`;
+  }
+
+  // Widget kodu: ziyaretçinin seçili teması ve isteğe bağlı sıradaki maçlar
+  function widgetUrl() {
+    const u = new URL('widget.html', SITE || location.href); u.hash = '';
+    u.search = new URLSearchParams({ tema: prefs.themeSel || THEMES[0][0], ...(state.wMatches ? { maclar: '1' } : {}) }).toString();
+    return u.href;
+  }
+  const widgetCode = () => `<iframe src="${widgetUrl()}" title="Spor Bülteni" width="100%" height="${state.wMatches ? 430 : 260}" style="border:0;border-radius:18px;max-width:520px" loading="lazy"></iframe>`;
+
   const PAGE = {
+    // Widget görünümü: saat, özet ve (?maclar=1 ile) sıradaki 3 maç, önce favoriler
+    widget(d) {
+      const live = d.matches.live.filter(isFoot).sort((a, b) => rank(b) - rank(a));
+      const pool = [...live, ...d.matches.upcoming.filter((m) => isFoot(m) && m.status === 'pre' && ts(m) > Date.now())];
+      const fav = (m) => isFav(m) || isFollowed(m);
+      const next = pool.sort((a, b) => fav(b) - fav(a) || (b.status === 'live') - (a.status === 'live') || ts(a) - ts(b)).slice(0, 3);
+      return `${hero(d, live)}
+        ${QS.get('maclar') === '1' && next.length ? `<div class="w-next">${next.map((m) => row(m, { countdownOn: true })).join('')}</div>` : ''}
+        <p class="w-foot"><a href="./" target="_blank" rel="noopener">Siteyi aç ↗</a><span>Güncelleme ${esc(hm.format(new Date(d.generatedAt)))}</span></p>`;
+    },
     ana(d) {
       const all = allMatches();
       const live = d.matches.live.filter(isFoot).sort((a, b) => rank(b) - rank(a));
@@ -245,20 +283,14 @@
       const others = [...d.matches.live, ...d.matches.upcoming].filter((m) => !isFoot(m) && sportOn(m.sport));
       const otherLive = others.filter((m) => m.status === 'live').length;
 
-      const todayCount = [...d.matches.live, ...d.matches.upcoming].filter(isFoot).length;
-      const stat = (n, l, c = '') => `<div class="stat${c}"><b data-n="${n}">${n}</b><span>${l}</span></div>`;
-      let h = `<section class="hero"><div class="pitch" aria-hidden="true"></div>
-        <h1>Günün Özeti</h1><p class="lead">${summary(d)}</p>
-        <div class="stats">${live.length ? stat(live.length, 'Canlı', ' live') : ''}${stat(todayCount, 'Maç')}${stat(d.matches.results.filter(isFoot).length, 'Sonuç')}${stat(allNews(d).filter(isFoot).length, 'Haber')}</div>
-      </section>`;
+      let h = hero(d, live);
       h += dailyBlock(d);
       if (live.length) h += `<div><h2>Canlı</h2>${live.slice(0, 8).map((m) => row(m)).join('')}</div>`;
       h += `<div><h2>Favorilerim <a href="#tercihler">Düzenle</a></h2>${mine.length ? mine.slice(0, 8).map((m) => row(m, { detail: true, countdownOn: true })).join('')
         : '<p class="hint">Favori yok. ☆ ile ekle.</p>'}</div>`;
-      const bz = buzzCards(d, isFoot, 5);
-      if (bz) h += `<div><h2>Gündem</h2>${bz}</div>`;
       if (next.length) h += `<div><h2>Sıradaki <a href="#maclar">Tümü</a></h2>${next.map((m) => row(m, { countdownOn: true })).join('')}</div>`;
-      if (top.length) h += `<div><h2>Haberler <a href="#haberler">Tümü</a></h2>${newsList(top)}</div>`;
+      const bz = buzzCards(d, isFoot, 3);
+      if (bz || top.length) h += `<div><h2>Gündem <a href="#haberler">Tümü</a></h2>${bz}${top.length ? newsList(top) : ''}</div>`;
       if (others.length) h += `<a class="teaser" href="#diger"><span><b>Diğer Sporlar</b>Bugün ${others.length} karşılaşma${otherLive ? `, ${otherLive} canlı` : ''}</span><i aria-hidden="true">→</i></a>`;
       return h;
     },
@@ -281,8 +313,10 @@
       const tb = state.tab.haberler;
       const items = allNews(d).filter(isFoot).filter((n) => tb === 'all' || (tb === 'tr' ? isTrNews(n) : !isTrNews(n)));
       const top = items.slice(0, 8); const more = items.slice(8);
-      return `<div><h1>Haberler</h1>${t}</div>
-        <div><h2>Öne çıkanlar</h2>${top.length ? newsList(top, true) : '<p class="hint">Haber yok.</p>'}</div>
+      const bz = tb === 'all' ? buzzCards(d, isFoot, 5) : '';
+      return `<div><h1>Gündem</h1>${t}</div>
+        ${bz ? `<div><h2>Konuşulan maçlar</h2>${bz}</div>` : ''}
+        <div><h2>Haberler</h2>${top.length ? newsList(top, true) : '<p class="hint">Haber yok.</p>'}</div>
         ${more.length ? `<div><h2>Diğer haberler</h2><ul class="heads">${more.map((n) => `<li>${esc(n.title)}<span>${esc(n.source)} · ${ago(n.published)}</span></li>`).join('')}</ul></div>` : ''}`;
     },
     diger(d) {
@@ -298,8 +332,7 @@
       return `<div><h1>Diğer Sporlar</h1>${t}</div>
         <div><h2>Maçlar</h2>${up.length ? grouped(up, 'o-today', {}) : '<p class="hint">Maç yok.</p>'}</div>
         <div><h2>Sonuçlar</h2>${rs.length ? grouped(rs, 'o-res', { detail: true }) : '<p class="hint">Biten maç yok.</p>'}</div>
-        ${bz ? `<div><h2>Gündem</h2>${bz}</div>` : ''}
-        ${news.length ? `<div><h2>Haberler</h2>${newsList(news)}</div>` : ''}`;
+        ${bz || news.length ? `<div><h2>Gündem</h2>${bz}${news.length ? newsList(news) : ''}</div>` : ''}`;
     },
     tercihler() {
       const sw = (id, label, on, desc = '') => `<label class="sw"><span>${label}${desc ? `<br><small class="muted">${desc}</small>` : ''}</span><input type="checkbox" data-pref="${id}" ${on ? 'checked' : ''}></label>`;
@@ -316,7 +349,13 @@
           <button class="btn" type="button" data-reset="all">Hepsini sıfırla</button></div>
         <div class="pref"><h2>Tema</h2>
           <div class="themes" role="radiogroup" aria-label="Tema">${THEMES.map(([id, name, desc]) => `<button class="th" type="button" role="radio" data-theme-set="${id}" aria-checked="${(THEMES.find((x) => x[0] === prefs.themeSel) || THEMES[0])[0] === id}">
-            <span class="pv pv-${id}" aria-hidden="true"><i></i><i></i><i></i></span><b>${name}</b><small>${desc}</small></button>`).join('')}</div></div>`;
+            <span class="pv pv-${id}" aria-hidden="true"><i></i><i></i><i></i></span><b>${name}</b><small>${desc}</small></button>`).join('')}</div></div>
+        <div class="pref" id="widget"><h2>Widget</h2><p>Kodu kendi sitene yapıştır. Tema yukarıdaki seçimdir.</p>
+          <label class="sw"><span>Sıradaki maçlar</span><input type="checkbox" data-wopt="maclar" ${state.wMatches ? 'checked' : ''}></label>
+          ${SITE ? '' : `<div class="w-prev"><iframe src="${esc(widgetUrl())}" title="Widget önizleme" height="${state.wMatches ? 430 : 260}" loading="lazy"></iframe></div>`}
+          <textarea class="w-code" id="w-code" readonly rows="3" aria-label="Widget kodu">${esc(widgetCode())}</textarea>
+          <button class="btn" type="button" data-copy="w-code">Kodu kopyala</button>
+          <a class="btn" href="${esc(widgetUrl())}" target="_blank" rel="noopener">Ayrı pencerede aç ↗</a></div>`;
     },
   };
 
@@ -346,6 +385,7 @@
     nav.forEach((a) => { if (a.dataset.page === state.page) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
     moveInd();
     const view = $('view');
+    document.body.classList.toggle('wmode', WIDGET);
     if (!state.data && state.page !== 'tercihler') { view.innerHTML = '<p class="muted">Yükleniyor…</p>'; return; }
     view.innerHTML = PAGE[state.page](state.data);
     if (focus) {
@@ -397,7 +437,7 @@
 
   function route() {
     const p = location.hash.slice(1);
-    state.page = PAGES.includes(p) ? p : 'ana';
+    state.page = WIDGET ? 'widget' : PAGES.includes(p) ? p : 'ana';
     render(true);
   }
 
@@ -465,6 +505,13 @@
       prefs.teams = prefs.teams.includes(n) ? prefs.teams.filter((x) => x !== n) : [...prefs.teams, n];
       savePrefs(); $('team-chips').innerHTML = teamChips(); return;
     }
+    const cp = e.target.closest('[data-copy]');
+    if (cp) {
+      const ta = $(cp.dataset.copy); const done = () => { cp.textContent = 'Kopyalandı ✓'; setTimeout(() => { cp.textContent = 'Kodu kopyala'; }, 1800); };
+      if (navigator.clipboard) navigator.clipboard.writeText(ta.value).then(done, () => { ta.select(); });
+      else { ta.select(); document.execCommand('copy'); done(); }
+      return;
+    }
     const th = e.target.closest('[data-theme-set]');
     if (th) { prefs.themeSel = th.dataset.themeSet; savePrefs(); applyTheme(); render(false); return; }
     const rs = e.target.closest('[data-reset]');
@@ -475,6 +522,7 @@
     }
   });
   document.addEventListener('change', (e) => {
+    if (e.target.dataset && e.target.dataset.wopt) { state.wMatches = e.target.checked; render(false); return; }
     const p = e.target.dataset && e.target.dataset.pref; if (!p) return;
     if (p.startsWith('sport:')) prefs.sports[p.slice(6)] = e.target.checked; else prefs[p] = e.target.checked;
     savePrefs();
@@ -493,8 +541,8 @@
   // Üstteki dijital saat (Türkiye saati)
   function tick() {
     const p = trParts(Date.now());
-    $('dc-hm').innerHTML = `${p.hour}<span class="col">:</span>${p.minute}`;
-    $('dc-s').textContent = `:${p.second}`;
+    document.querySelectorAll('.dc-hm').forEach((el) => { el.innerHTML = `${p.hour}<span class="col">:</span>${p.minute}`; });
+    document.querySelectorAll('.dc-s').forEach((el) => { el.textContent = `:${p.second}`; });
   }
   tick();
   setInterval(tick, 1000);

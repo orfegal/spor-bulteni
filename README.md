@@ -52,10 +52,10 @@ Tek dosyalık uygulama, adres çubuğundaki `#` ile sayfa sayfa gezilir (mobilde
 
 | Sayfa | İçerik |
 |---|---|
-| `#ana` Ana Sayfa | Futbol odaklı: veriden üretilen günün özeti, canlı maçlar, takip ettiklerin, **Gündemdeki Maçlar**, sıradaki maçlar (geri sayımlı), ilk 3 haber, Diğer Sporlar bağlantısı |
+| `#ana` Ana Sayfa | Günün özeti, Günün Yorumu, canlı maçlar, favoriler, sıradaki maçlar (geri sayımlı), **Gündem** (konuşulan maçlar + ilk 3 haber), Diğer Sporlar bağlantısı |
 | `#maclar` Maçlar | Canlı ve yaklaşan futbol maçları; Türkiye / ★ Takımlarım / lig sekmeleri; ☆ ile maç takibi |
 | `#sonuclar` Sonuçlar | Tamamlanan futbol maçları ve golcüler |
-| `#haberler` Haberler | Futbol haberleri (Türkiye / Dünya) |
+| `#haberler` Gündem | Haberlerde en çok konuşulan maçlar ve futbol haberleri (Türkiye / Dünya) |
 | `#diger` Diğer Sporlar | Basketbol, tenis, motor sporları, UFC: canlı/yaklaşan, sonuçlar, gündem ve haberler |
 | `#tercihler` Tercihlerim | Favori takımlar (aramalı), Diğer Sporlar'da gösterilecek branşlar, Türkiye önceliği, sıfırlama |
 
@@ -86,7 +86,9 @@ tarayıcıda saklanır. Giriş bölümü her temada koyu kalır.
 
 **Saat:** Sayfanın en üstünde Türkiye saatini gösteren dijital saat (SS:DD:ss) vardır. Son güncelleme saati alt bilgidedir.
 
-**Dil:** Arayüzde açıklama cümlesi yoktur; başlıklar ve maç notları kısadır (ör. "Son 5 maç: A 2G 2B 1M", "Veriye göre: denk maç."). Haber özetleri yalnızca Haberler sayfasında gösterilir.
+**Widget:** `widget.html`, sitenin saat ve günün özeti kartını başka bir web sayfasına `<iframe>` ile eklemeye yarar (Mac, Windows ve telefonda her tarayıcıda çalışır). Kod Tercihlerim > Widget bölümünden kopyalanır. Parametreler: `?tema=altin|gece|lacivert|derbi|gunduz`, `&maclar=1` (sıradaki 3 maç, önce favoriler). Veri sitedeki gibi kendiliğinden yenilenir. Kart çerçevenin yüksekliğini doldurur; önerilen yükseklik 260 px, maçlarla 430 px.
+
+**Dil:** Arayüzde açıklama cümlesi yoktur; başlıklar ve maç notları kısadır (ör. "Son 5 maç: A 2G 2B 1M", "Veriye göre: denk maç."). Haber özetleri yalnızca Gündem sayfasında gösterilir. Gündem ve haberler tek kategoridedir.
 
 **Görünüm:** Lig adları ülkesiyle birlikte Türkçe yazılır (ör. "İngiltere Premier Lig", "İtalya Serie A") ve branş ikonuyla
 (⚽ 🏀 🎾 🏎️ 🥊) gösterilir. Takımlar kısaltma yerine tam adlarıyla yazılır (ör. "Crystal Palace"). Sayfalarda yalnızca Türkçe haberler

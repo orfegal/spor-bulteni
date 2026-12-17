@@ -6,7 +6,7 @@ Saldırı yüzeyi bu yüzden çok küçüktür. Alınan önlemler:
 | Risk | Önlem |
 |---|---|
 | Betik enjeksiyonu (XSS) | Haber ve skor metinleri HTML'e yazılmadan önce kaçışlanır; sitede dış bağlantı yoktur. Sıkı içerik güvenlik politikası (CSP) yalnızca sitenin kendi betik ve stil dosyalarına izin verir; satır içi betik/stil, harici betik, `eval`, eklenti ve form gönderimi engellenir. |
-| Tıklama tuzağı (clickjacking) | Site başka bir sayfanın içine gömülürse içerik gösterilmez. |
+| Tıklama tuzağı (clickjacking) | Site başka bir sayfanın içine gömülürse içerik gösterilmez. Tek istisna `widget.html`'dir: yalnızca saat, özet ve maç listesi gösterir; form, hesap, ayar ya da düğmeyle tetiklenen işlem içermez, bu yüzden çerçevelenmesi risk taşımaz. |
 | Bağlantı üzerinden sekme ele geçirme / kimlik avı | Sitede dış bağlantı yoktur; yönlendiren bilgisi yine de sınırlıdır (`strict-origin-when-cross-origin`). |
 | Gizli bilgi sızıntısı | Kodda veya sitede API anahtarı yoktur. İsteğe bağlı TheSportsDB anahtarı yalnızca sunucu ortam değişkeninde tutulur. |
 | Ziyaretçi verisi | Tercihler yalnızca ziyaretçinin kendi tarayıcısında (`localStorage`) tutulur; hiçbir yere gönderilmez. Çerez ve izleme kodu yoktur. |
