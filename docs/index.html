@@ -24,7 +24,7 @@
         </span>
       </a>
       <div class="upd">
-        <span id="updated" aria-live="polite">Yükleniyor…</span>
+        <time class="dclock" id="dclock" title="Türkiye saati"><span id="dc-hm">--<span class="col">:</span>--</span><span class="sec" id="dc-s">:--</span></time>
         <button id="refresh" type="button" aria-label="Yenile" title="Yenile">
           <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M12 4a8 8 0 0 1 7.75 6h-2.1A6 6 0 1 0 18 14h2.05A8 8 0 1 1 12 4Zm5 0h4v4l-1.4-1.4L17 4Z"/></svg>
         </button>
@@ -48,9 +48,8 @@
   </main>
 
   <footer class="foot">
-    <p>Saatler Türkiye saatidir (TSİ). Kaynakların ayrıntısı her sayfanın altındaki Kaynakça bölümündedir.</p>
-    <p>Yazı tipi: Barlow Condensed (SIL Open Font License 1.1).</p>
-    <p id="source-status"></p>
+    <p><span id="updated" aria-live="polite">Yükleniyor…</span> · <span id="source-status"></span></p>
+    <p>Saatler Türkiye saatidir. Yazı tipleri: Inter, Barlow Condensed (OFL).</p>
   </footer>
 </body>
 </html>

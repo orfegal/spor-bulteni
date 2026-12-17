@@ -59,11 +59,11 @@
   // ================= Temalar =================
   // [kimlik, ad, açıklama, tarayıcı çubuğu rengi]
   const THEMES = [
-    ['altin', 'Altın Gece', 'Antrasit zemin, altın gradyan ve parıltı (varsayılan)', '#141519'],
-    ['gece', 'Gece Maçı', 'Koyu çim yeşili, sarı ve kırmızı vurgu', '#07120d'],
-    ['lacivert', 'Lacivert Arena', 'Gece mavisi, altın sarısı vurgu', '#070b18'],
-    ['derbi', 'Kırmızı Derbi', 'Koyu bordo, kırmızı ve kehribar', '#0d0809'],
-    ['gunduz', 'Gündüz', 'Açık renk, gün ışığında okunaklı', '#f3f5f2'],
+    ['altin', 'Altın Gece', 'Siyah ve altın', '#141519'],
+    ['gece', 'Gece Maçı', 'Yeşil saha', '#07120d'],
+    ['lacivert', 'Lacivert Arena', 'Lacivert ve altın', '#070b18'],
+    ['derbi', 'Kırmızı Derbi', 'Bordo ve kırmızı', '#0d0809'],
+    ['gunduz', 'Gündüz', 'Açık renk', '#f3f5f2'],
   ];
   function applyTheme() {
     const t = THEMES.find((x) => x[0] === prefs.themeSel) || THEMES[0]; // seçim yoksa varsayılan: Altın Gece
@@ -172,16 +172,15 @@
     const today = [...d.matches.live, ...d.matches.upcoming].filter(vis).filter((m) => m.status !== 'postponed' && m.status !== 'canceled');
     const todayOnly = today.filter((m) => dayF.format(new Date(m.start)) === dayF.format(Date.now()));
     const parts = [];
-    const leagues = new Set(todayOnly.map((m) => m.competition));
     const liveN = d.matches.live.filter(vis).length;
-    if (todayOnly.length) parts.push(`Bugün futbolda <b>${leagues.size}</b> lig ve turnuvada <b>${todayOnly.length}</b> maç var${liveN ? `, şu an <b>${liveN}</b> maç canlı` : ''}.`);
-    else parts.push('Bugün için listelenen futbol maçı bulunmuyor.');
+    if (todayOnly.length) parts.push(`Bugün <b>${todayOnly.length}</b> maç var${liveN ? `, <b>${liveN}</b> canlı` : ''}.`);
+    else parts.push('Bugün maç yok.');
     const fav = today.filter(isFav).sort((a, b) => ts(a) - ts(b))[0];
     if (fav) parts.push(`Takımın: <b>${esc(fav.home.name)} – ${esc(fav.away.name)}</b>, ${esc(when(fav.start))} (${esc(fav.competition)}).`);
     const big = today.filter((m) => m.kind === 'versus' && m.turkish && !isFav(m)).sort((a, b) => b.priority - a.priority || ts(a) - ts(b))[0];
-    if (big) parts.push(`Türkiye'de öne çıkan: <b>${esc(big.home.name)} – ${esc(big.away.name)}</b>, ${esc(when(big.start))}.`);
+    if (big) parts.push(`Öne çıkan: <b>${esc(big.home.name)} – ${esc(big.away.name)}</b>, ${esc(when(big.start))}.`);
     const res = d.matches.results.filter(vis).filter((m) => m.kind === 'versus' && m.turkish).sort((a, b) => b.priority - a.priority)[0];
-    if (res) parts.push(`Son sonuç (${esc(res.competition)}): <b>${esc(res.home.name)} ${esc(res.home.score)}–${esc(res.away.score)} ${esc(res.away.name)}</b>.`);
+    if (res) parts.push(`Son sonuç: <b>${esc(res.home.name)} ${esc(res.home.score)}–${esc(res.away.score)} ${esc(res.away.name)}</b>.`);
     return parts.join(' ');
   }
 
@@ -200,8 +199,8 @@
         <div class="bz-top"><span>${comp(m)}</span><span>${st}</span></div>
         <div class="bz-teams"><span>${esc(m.home.name)} – ${esc(m.away.name)}</span>${sc}</div>
         <div class="meter" aria-hidden="true"><i data-w="${Math.round((b.score / max) * 100)}"></i></div>
-        <div class="bz-cnt">${b.mentions} haberde geçiyor${b.both ? ` · ${b.both} haber doğrudan bu maçla ilgili` : ''}</div>
-        ${m.note ? `<div class="bz-note"><b>Maç notu</b>${m.note.filter((x) => !/haberde anıldı/.test(x)).map((x) => `<p>${esc(x)}</p>`).join('')}</div>` : ''}
+        <div class="bz-cnt">${b.mentions} haberde geçti${b.both ? ` · ${b.both} doğrudan bu maç` : ''}</div>
+        ${m.note ? `<div class="bz-note"><b>Not</b>${m.note.filter((x) => !/haberde geçti/.test(x)).map((x) => `<p>${esc(x)}</p>`).join('')}</div>` : ''}
       </article>`;
     }).join('')}</div>`;
   }
@@ -228,17 +227,17 @@
     if (!y || y.date !== trYmd(now)) {
       if (Number(p.hour) < 8) {
         const left = Math.max(0, (8 - Number(p.hour)) * 60 - Number(p.minute));
-        return head(`<p class="hint">Günün yorumu her sabah 08:00'de (TSİ) hazırlanır. Bugünkü yoruma <b>${Math.floor(left / 60) ? `${Math.floor(left / 60)} sa ` : ''}${left % 60} dk</b> kaldı.</p></div>`);
+        return head(`<p class="hint">Yorum 08:00'de. <b>${Math.floor(left / 60) ? `${Math.floor(left / 60)} sa ` : ''}${left % 60} dk</b> kaldı.</p></div>`);
       }
-      return head('<p class="hint">Bugünün yorumu hazırlanıyor; birkaç dakika içinde burada olacak.</p></div>');
+      return head('<p class="hint">Yorum birazdan burada.</p></div>');
     }
-    if (!y.items.length) return head('<p class="hint">Bugün yorumlanacak futbol maçı yok.</p></div>');
+    if (!y.items.length) return head('<p class="hint">Bugün maç yok.</p></div>');
     const favs = y.items.filter((it) => isFav(it) || isFollowed(it)).sort((a, b) => ts(a) - ts(b)).slice(0, 8);
     const rest = y.items.filter((it) => !favs.includes(it)).slice(0, favs.length ? Math.max(2, 6 - favs.length) : 6);
     const madeAt = hm.format(new Date(y.generatedAt));
-    return head(`${sub(`Bugün ${madeAt} (TSİ) itibarıyla hazırlandı; gün boyu sabit kalır, skorlar canlı güncellenir.`)}
-      ${favs.length ? `<h3>★ Favorilerin</h3><div class="ylist">${favs.map(dailyCard).join('')}</div>` : '<p class="hint">Favori takım seçersen ya da maçları ☆ ile takip edersen yorum önce senin maçlarınla başlar. <a href="#tercihler">Takım seç</a></p>'}
-      ${rest.length ? `<h3>Türkiye'de günün en çok ilgi gören maçları</h3><div class="ylist">${rest.map(dailyCard).join('')}</div>` : ''}
+    return head(`${sub(`Hazırlandı: ${madeAt} · Skorlar canlı`)}
+      ${favs.length ? `<h3>★ Favorilerin</h3><div class="ylist">${favs.map(dailyCard).join('')}</div>` : '<p class="hint">Takım seçersen yorum senin maçlarınla başlar. <a href="#tercihler">Takım seç</a></p>'}
+      ${rest.length ? `<h3>Günün öne çıkan maçları</h3><div class="ylist">${rest.map(dailyCard).join('')}</div>` : ''}
     </div>`);
   }
 
@@ -255,44 +254,42 @@
       const todayCount = [...d.matches.live, ...d.matches.upcoming].filter(isFoot).length;
       const stat = (n, l, c = '') => `<div class="stat${c}"><b data-n="${n}">${n}</b><span>${l}</span></div>`;
       let h = `<section class="hero"><div class="pitch" aria-hidden="true"></div>
-        <div class="clock" id="clock" role="timer" aria-label="Türkiye saati"><i class="hh"></i><i class="mh"></i><i class="sh"></i><b class="dig" id="clock-d">--:--</b><small>TSİ</small></div>
-        <p class="kicker">${esc(longDate.format(new Date(d.generatedAt)))}</p>
-        <h1>Bugün futbolda neler var?</h1><p class="lead">${summary(d)}</p>
-        <div class="stats">${live.length ? stat(live.length, 'Canlı', ' live') : ''}${stat(todayCount, 'Bugünkü maç')}${stat(d.matches.results.filter(isFoot).length, 'Sonuç')}${stat(allNews(d).filter(isFoot).length, 'Haber')}</div>
+        <h1>Günün Özeti</h1><p class="lead">${summary(d)}</p>
+        <div class="stats">${live.length ? stat(live.length, 'Canlı', ' live') : ''}${stat(todayCount, 'Maç')}${stat(d.matches.results.filter(isFoot).length, 'Sonuç')}${stat(allNews(d).filter(isFoot).length, 'Haber')}</div>
       </section>`;
       h += dailyBlock(d);
-      if (live.length) h += `<div><h2>Şu an canlı</h2>${live.slice(0, 8).map((m) => row(m)).join('')}</div>`;
-      h += `<div><h2>Takip ettiklerin <a href="#tercihler">Düzenle</a></h2>${mine.length ? mine.slice(0, 8).map((m) => row(m, { detail: true, countdownOn: true })).join('')
-        : '<p class="hint">Henüz favori takım veya takip ettiğin maç yok. <a href="#tercihler">Tercihlerim</a> sayfasından takımlarını seç ya da maç listesinde ☆ işaretine dokun.</p>'}</div>`;
+      if (live.length) h += `<div><h2>Canlı</h2>${live.slice(0, 8).map((m) => row(m)).join('')}</div>`;
+      h += `<div><h2>Favorilerim <a href="#tercihler">Düzenle</a></h2>${mine.length ? mine.slice(0, 8).map((m) => row(m, { detail: true, countdownOn: true })).join('')
+        : '<p class="hint">Henüz favori yok. Maçların yanındaki ☆ ile ekle ya da <a href="#tercihler">takım seç</a>.</p>'}</div>`;
       const bz = buzzCards(d, isFoot, 5);
-      if (bz) h += `<div><h2>Gündemdeki Maçlar</h2>${sub('Son 24 saatte haberlerde en çok anılan futbol maçları; her biri için verilere dayalı Türkçe maç notu.')}${bz}</div>`;
-      if (next.length) h += `<div><h2>Sıradaki maçlar <a href="#maclar">Tümü</a></h2>${next.map((m) => row(m, { countdownOn: true })).join('')}</div>`;
-      if (top.length) h += `<div><h2>Öne çıkanlar <a href="#haberler">Tümü</a></h2>${newsList(top)}</div>`;
-      if (others.length) h += `<a class="teaser" href="#diger"><span><b>Diğer Sporlar</b>Basketbol, tenis ve diğer branşlarda bugün ${others.length} karşılaşma${otherLive ? `, ${otherLive} canlı` : ''}</span><i aria-hidden="true">→</i></a>`;
+      if (bz) h += `<div><h2>Gündem</h2>${sub('Son 24 saatte haberlerde en çok geçen maçlar.')}${bz}</div>`;
+      if (next.length) h += `<div><h2>Sıradaki <a href="#maclar">Tümü</a></h2>${next.map((m) => row(m, { countdownOn: true })).join('')}</div>`;
+      if (top.length) h += `<div><h2>Haberler <a href="#haberler">Tümü</a></h2>${newsList(top)}</div>`;
+      if (others.length) h += `<a class="teaser" href="#diger"><span><b>Diğer Sporlar</b>Bugün ${others.length} karşılaşma${otherLive ? `, ${otherLive} canlı` : ''}</span><i aria-hidden="true">→</i></a>`;
       return h;
     },
     maclar(d) {
       const list = [...d.matches.live, ...d.matches.upcoming].filter(isFoot);
       const t = tabs('maclar', leagueKeys(list));
       const items = list.filter(byTab(state.tab.maclar));
-      return `<div><h1>Bugünün Maçları</h1><p class="muted intro">Canlı ve yaklaşan futbol maçları. Maça dokun, Türkçe maç notu açılsın; ☆ ile takip et.</p>${t}</div>
-        <div>${items.length ? grouped(items, 'today', {}) : '<p class="hint">Bu seçimde canlı veya yaklaşan maç yok.</p>'}</div>`;
+      return `<div><h1>Maçlar</h1><p class="muted intro">Maça dokun, not açılır. ☆ ile takip et.</p>${t}</div>
+        <div>${items.length ? grouped(items, 'today', {}) : '<p class="hint">Maç yok.</p>'}</div>`;
     },
     sonuclar(d) {
       const list = d.matches.results.filter(isFoot);
       const t = tabs('sonuclar', leagueKeys(list));
       const items = list.filter(byTab(state.tab.sonuclar));
-      return `<div><h1>Sonuçlar</h1><p class="muted intro">Dün öğleden bu yana tamamlanan futbol maçları ve golcüler. Maça dokun, maç notu açılsın.</p>${t}</div>
-        <div>${items.length ? grouped(items, 'res', { detail: true }) : '<p class="hint">Bu seçimde tamamlanan maç yok.</p>'}</div>`;
+      return `<div><h1>Sonuçlar</h1><p class="muted intro">Dünden bu yana biten maçlar.</p>${t}</div>
+        <div>${items.length ? grouped(items, 'res', { detail: true }) : '<p class="hint">Biten maç yok.</p>'}</div>`;
     },
     haberler(d) {
       const t = tabs('haberler', [['all', 'Tümü'], ['tr', 'Türkiye'], ['en', 'Dünya']]);
       const tb = state.tab.haberler;
       const items = allNews(d).filter(isFoot).filter((n) => tb === 'all' || (tb === 'tr' ? isTrNews(n) : !isTrNews(n)));
       const top = items.slice(0, 8); const more = items.slice(8);
-      return `<div><h1>Futbol Haberleri</h1><p class="muted intro">Son 24 saatin doğrulanmış gelişmeleri; dedikodu ve söylenti içerikleri alınmaz.</p>${t}</div>
-        <div><h2>Öne çıkanlar</h2>${top.length ? newsList(top) : '<p class="hint">Bu seçimde haber yok.</p>'}</div>
-        ${more.length ? `<div><h2>Diğer başlıklar</h2><ul class="heads">${more.map((n) => { cite(n); return `<li>${esc(n.title)}<span>${esc(n.source)} · ${ago(n.published)}</span></li>`; }).join('')}</ul></div>` : ''}`;
+      return `<div><h1>Haberler</h1><p class="muted intro">Son 24 saat. Dedikodu yok.</p>${t}</div>
+        <div><h2>Öne çıkanlar</h2>${top.length ? newsList(top) : '<p class="hint">Haber yok.</p>'}</div>
+        ${more.length ? `<div><h2>Diğer haberler</h2><ul class="heads">${more.map((n) => { cite(n); return `<li>${esc(n.title)}<span>${esc(n.source)} · ${ago(n.published)}</span></li>`; }).join('')}</ul></div>` : ''}`;
     },
     diger(d) {
       const vis = (m) => !isFoot(m) && sportOn(m.sport);
@@ -304,26 +301,26 @@
       const news = allNews(d).filter((n) => !isFoot(n) && sportOn(n.category) && (cat === 'all' || cat === 'fav' || n.category === cat)).slice(0, 6);
       const bz = buzzCards(d, (m) => vis(m) && f(m), 3);
       const up = upcoming.filter(f); const rs = results.filter(f);
-      return `<div><h1>Diğer Sporlar</h1><p class="muted intro">Basketbol, tenis, motor sporları ve diğer branşlar. Göstermek istediklerini <a class="lnk" href="#tercihler">Tercihlerim</a>'den seç.</p>${t}</div>
-        <div><h2>Canlı ve yaklaşan</h2>${up.length ? grouped(up, 'o-today', {}) : '<p class="hint">Bu seçimde canlı veya yaklaşan karşılaşma yok.</p>'}</div>
-        <div><h2>Sonuçlar</h2>${rs.length ? grouped(rs, 'o-res', { detail: true }) : '<p class="hint">Bu seçimde tamamlanan karşılaşma yok.</p>'}</div>
-        ${bz ? `<div><h2>Gündemde</h2>${sub('Son 24 saatte haberlerde en çok anılanlar.')}${bz}</div>` : ''}
+      return `<div><h1>Diğer Sporlar</h1><p class="muted intro">Branş seçimi: <a class="lnk" href="#tercihler">Tercihlerim</a>.</p>${t}</div>
+        <div><h2>Maçlar</h2>${up.length ? grouped(up, 'o-today', {}) : '<p class="hint">Maç yok.</p>'}</div>
+        <div><h2>Sonuçlar</h2>${rs.length ? grouped(rs, 'o-res', { detail: true }) : '<p class="hint">Biten maç yok.</p>'}</div>
+        ${bz ? `<div><h2>Gündemde</h2>${sub('Son 24 saatte en çok geçenler.')}${bz}</div>` : ''}
         ${news.length ? `<div><h2>Haberler</h2>${newsList(news)}</div>` : ''}`;
     },
     tercihler() {
       const sw = (id, label, on, desc = '') => `<label class="sw"><span>${label}${desc ? `<br><small class="muted">${desc}</small>` : ''}</span><input type="checkbox" data-pref="${id}" ${on ? 'checked' : ''}></label>`;
-      return `<div><h1>Tercihlerim</h1><p class="muted intro">Seçimlerin yalnızca bu tarayıcıda saklanır.</p></div>
-        <div class="pref"><h2>Favori takımlar</h2><p>Seçtiğin takımların maçları ★ ile işaretlenir, listelerde öne çıkar ve ana sayfada gösterilir.</p>
+      return `<div><h1>Tercihlerim</h1><p class="muted intro">Bu tarayıcıda saklanır.</p></div>
+        <div class="pref"><h2>Favori takımlar</h2><p>Maçları ★ ile işaretlenir ve önde gösterilir.</p>
           <input class="search" id="team-q" type="search" placeholder="Takım ara…" value="${esc(state.teamQuery)}" autocomplete="off">
           <div class="chips" id="team-chips">${teamChips()}</div></div>
-        <div class="pref"><h2>Diğer Sporlar sayfası</h2><p>Futbol her zaman gösterilir. Diğer Sporlar sayfasında görmek istediğin branşları seç.</p>
+        <div class="pref"><h2>Diğer Sporlar</h2><p>Görmek istediğin branşlar.</p>
           ${Object.entries(OTHER).map(([k, l]) => sw(`sport:${k}`, l, sportOn(k))).join('')}</div>
         <div class="pref"><h2>Sıralama</h2>
-          ${sw('turkeyFirst', 'Türkiye maçlarını öne çıkar', prefs.turkeyFirst, 'Süper Lig ve Türk takımlarının maçları listelerin başında yer alır.')}</div>
-        <div class="pref"><h2>Sıfırla</h2><p>${prefs.follow.length} takip edilen maç, ${prefs.teams.length} favori takım.</p>
-          <button class="btn" type="button" data-reset="follow">Takip edilen maçları temizle</button>
-          <button class="btn" type="button" data-reset="all">Tüm tercihleri sıfırla</button></div>
-        <div class="pref"><h2>Tema</h2><p>Sitenin renklerini seç. Seçimin bu tarayıcıda saklanır.</p>
+          ${sw('turkeyFirst', 'Türkiye maçları önde', prefs.turkeyFirst, 'Süper Lig ve Türk takımları başta.')}</div>
+        <div class="pref"><h2>Sıfırla</h2><p>${prefs.follow.length} takip, ${prefs.teams.length} favori takım.</p>
+          <button class="btn" type="button" data-reset="follow">Takipleri temizle</button>
+          <button class="btn" type="button" data-reset="all">Hepsini sıfırla</button></div>
+        <div class="pref"><h2>Tema</h2><p>Renkleri seç.</p>
           <div class="themes" role="radiogroup" aria-label="Tema">${THEMES.map(([id, name, desc]) => `<button class="th" type="button" role="radio" data-theme-set="${id}" aria-checked="${(THEMES.find((x) => x[0] === prefs.themeSel) || THEMES[0])[0] === id}">
             <span class="pv pv-${id}" aria-hidden="true"><i></i><i></i><i></i></span><b>${name}</b><small>${desc}</small></button>`).join('')}</div></div>`;
     },
@@ -346,7 +343,7 @@
         .map(([full, name]) => `<button class="chip" type="button" data-team="${esc(full)}" aria-pressed="false">${esc(name)}</button>`).join('');
       return chips ? `<h3>${esc(c)}</h3>${chips}` : '';
     }).join('');
-    return favs + (rest || (q ? '<p class="muted">Bugünün listesinde bu adla takım yok.</p>' : ''));
+    return favs + (rest || (q ? '<p class="muted">Takım bulunamadı.</p>' : ''));
   }
 
   // ================= Çizim ve yönlendirme =================
@@ -354,7 +351,6 @@
     const nav = document.querySelectorAll('#nav a');
     nav.forEach((a) => { if (a.dataset.page === state.page) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
     moveInd();
-    setTimeout(tick, 0);
     const view = $('view');
     if (!state.data && state.page !== 'tercihler') { view.innerHTML = '<p class="muted">Yükleniyor…</p>'; return; }
     state.cites = [];
@@ -371,7 +367,7 @@
     if (focus) { view.focus({ preventScroll: true }); window.scrollTo({ top: 0, behavior: 'smooth' }); }
     if (state.data) {
       const bad = state.data.sources.filter((s) => !s.ok);
-      $('source-status').textContent = bad.length ? `Ulaşılamayan kaynaklar: ${bad.map((s) => s.name).join(', ')}.` : `${state.data.sources.length} veri kaynağının tamamından veri alındı.`;
+      $('source-status').textContent = bad.length ? `Ulaşılamayan: ${bad.map((s) => s.name).join(', ')}` : `${state.data.sources.length} kaynak çalışıyor`;
     }
   }
   // Sayfanın en altındaki kaynakça: veri sağlayıcılar ve bu sayfada dayanılan haber başlıkları (bağlantısız)
@@ -381,11 +377,11 @@
     const okN = d.sources.filter((x) => x.ok).length;
     const list = (state.cites || []).slice(0, 30);
     return `<section class="kaynakca" aria-labelledby="kk-h"><h2 id="kk-h">Kaynakça</h2>
-      <p>Skor, fikstür, gol, puan durumu ve form: ${src('ESPN', 'https://www.espn.com/soccer/')}. EuroLeague ve EuroCup: ${src('EuroLeague resmî sitesi', 'https://www.euroleaguebasketball.net/')}. Haberler: ${src('Anadolu Ajansı', 'https://www.aa.com.tr/tr/spor')}, ${src('TRT Haber', 'https://www.trthaber.com/spor/')}; dünya gündemi sayımı: ${src('BBC Sport', 'https://www.bbc.com/sport')} (İngilizce).
-      ${okN}/${d.sources.length} veri kaynağından veri alındı · ${esc(hm.format(new Date(d.generatedAt)))} (TSİ).</p>
-      <p>Maç notları bu verilerden otomatik derlenir. "Veriye göre" cümleleri yalnızca puan ortalaması ve son 5 maç sonuçlarının karşılaştırmasıdır; kesin sonuç ya da tavsiye değildir.
-      "Türkiye'de günün en çok ilgi gören maçları" sıralaması; Türk takımı ve Süper Lig önceliği, ligin önemi ve son 24 saatte Türkçe haberlerde anılma sayısıyla yapılır, bahis oynanma verisi değildir.</p>
-      ${list.length ? `<h3>Bu sayfada dayanılan haberler</h3><ol class="cites">${list.map((n) => `<li>${esc(n.source)}${(n.lang ? n.lang !== 'tr' : /BBC/i.test(n.source)) ? ' (İngilizce)' : ''}, “${esc(n.title)}”, ${ago(n.published)}.</li>`).join('')}</ol>` : ''}
+      <p>Skor, fikstür, puan, form: ${src('ESPN', 'https://www.espn.com/soccer/')}. EuroLeague: ${src('EuroLeague', 'https://www.euroleaguebasketball.net/')}. Haber: ${src('Anadolu Ajansı', 'https://www.aa.com.tr/tr/spor')}, ${src('TRT Haber', 'https://www.trthaber.com/spor/')}. Gündem sayımı: ${src('BBC Sport', 'https://www.bbc.com/sport')} (İngilizce).
+      ${okN}/${d.sources.length} kaynak · ${esc(hm.format(new Date(d.generatedAt)))}</p>
+      <p>Notlar bu verilerden otomatik çıkar. "Veriye göre" yalnızca puan ortalaması ve son 5 maçın karşılaştırmasıdır; tahmin ya da tavsiye değildir.
+      "Günün öne çıkan maçları" sırası: Türk takımı, lig önemi ve Türkçe haberlerde geçme sayısı. Bahis verisi değildir.</p>
+      ${list.length ? `<h3>Bu sayfadaki haberler</h3><ol class="cites">${list.map((n) => `<li>${esc(n.source)}${(n.lang ? n.lang !== 'tr' : /BBC/i.test(n.source)) ? ' (İngilizce)' : ''}, “${esc(n.title)}”, ${ago(n.published)}.</li>`).join('')}</ol>` : ''}
     </section>`;
   }
 
@@ -429,12 +425,12 @@
 
   function alerts(d, err) {
     const out = [];
-    if (err) out.push(`Veri alınamadı: ${esc(err)}${state.data ? ' Ekrandaki bilgiler güncel olmayabilir.' : ''}`);
+    if (err) out.push(`Veri alınamadı (${esc(err)}).${state.data ? ' Bilgiler eski olabilir.' : ''}`);
     if (d) {
       const sc = d.sources.filter((s) => s.kind === 'scores');
-      if (sc.length && sc.every((s) => !s.ok && !s.stale)) out.push('Skor kaynaklarına ulaşılamadı; maç listeleri eksik olabilir.');
+      if (sc.length && sc.every((s) => !s.ok && !s.stale)) out.push('Skorlar alınamadı; liste eksik olabilir.');
       const stale = d.sources.filter((s) => s.stale);
-      if (stale.length) out.push(`Bazı kaynaklar için son başarılı veri gösteriliyor: ${stale.map((s) => esc(s.name)).join(', ')}.`);
+      if (stale.length) out.push(`Eski veri gösteriliyor: ${stale.map((s) => esc(s.name)).join(', ')}`);
     }
     $('alerts').innerHTML = out.map((t) => `<p class="alert">${t}</p>`).join('');
   }
@@ -453,12 +449,12 @@
       state.prevScores = new Map(all.map((m) => [m.id, scoreKey(m)]));
       const first = !state.data;
       state.data = d; wait = d.refreshInSec || 300;
-      $('updated').textContent = `Güncellendi ${hm.format(new Date(d.generatedAt))}`;
+      $('updated').textContent = `Güncelleme ${hm.format(new Date(d.generatedAt))}`;
       $('today').textContent = longDate.format(new Date(d.generatedAt));
       render(first); alerts(d, null); ticker(d);
     } catch (e) {
       alerts(state.data, e.message);
-      if (!state.data) { $('view').innerHTML = '<p class="hint">Veri alınamadı. Yenile düğmesiyle tekrar dene.</p>'; $('updated').textContent = 'Veri alınamadı'; }
+      if (!state.data) { $('view').innerHTML = '<p class="hint">Veri alınamadı. ↻ ile tekrar dene.</p>'; $('updated').textContent = 'Veri alınamadı'; }
     } finally {
       state.busy = false; btn.classList.remove('spin'); btn.disabled = false;
       state.timer = setTimeout(() => { if (!document.hidden) load(); }, wait * 1000);
@@ -516,19 +512,13 @@
   // Geri sayımları her 30 sn'de bir güncelle
   setInterval(() => document.querySelectorAll('.cd[data-start]').forEach((el) => { el.textContent = countdown(el.dataset.start); }), 30e3);
 
-  // Saat: akrep, yelkovan, saniye (Türkiye saati)
-  let secTotal = null;
+  // Üstteki dijital saat (Türkiye saati)
   function tick() {
-    const c = $('clock'); if (!c) return;
-    const p = trParts(Date.now()); const H = Number(p.hour), M = Number(p.minute), S = Number(p.second);
-    const tot = H * 3600 + M * 60 + S;
-    if (secTotal === null || tot < secTotal) c.classList.add('jump'); else c.classList.remove('jump');
-    secTotal = tot;
-    c.style.setProperty('--h', `${(tot / 120) % 360}deg`);
-    c.style.setProperty('--m', `${tot / 10}deg`);
-    c.style.setProperty('--s', `${tot * 6}deg`);
-    $('clock-d').textContent = `${p.hour}:${p.minute}`;
+    const p = trParts(Date.now());
+    $('dc-hm').innerHTML = `${p.hour}<span class="col">:</span>${p.minute}`;
+    $('dc-s').textContent = `:${p.second}`;
   }
+  tick();
   setInterval(tick, 1000);
 
   $('today').textContent = longDate.format(new Date());

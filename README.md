@@ -82,16 +82,18 @@ bağlanmadı. 08:00'den önce yorum yerine geri sayım görünür.
 
 **Temalar:** Tercihlerim sayfasının en altından 5 tema seçilir: Altın Gece (varsayılan: antrasit zemin, altın gradyan
 butonlar ve altın kenar parıltıları, yüzen alt menü), Gece Maçı, Lacivert Arena, Kırmızı Derbi ve Gündüz (açık renk). Renkler `styles.css` içindeki CSS değişkenleridir; tema `<html data-theme>` ile uygulanır ve seçim
-tarayıcıda saklanır. Giriş bölümü (saha ve saat) her temada koyu kalır.
+tarayıcıda saklanır. Giriş bölümü her temada koyu kalır.
 
-**Saat:** Ana sayfadaki sahanın orta yuvarlağı Türkiye saatini gösteren bir kadrandır (akrep, yelkovan, saniye ve dijital gösterge).
+**Saat:** Sayfanın en üstünde Türkiye saatini gösteren dijital saat (SS:DD:ss) vardır. Son güncelleme saati alt bilgidedir.
+
+**Dil:** Arayüz ve maç notları kısa, sade cümlelerle yazılır (ör. "Son 5 maç: A 2G 2B 1M", "Veriye göre: denk maç.").
 
 **Görünüm:** Lig adları ülkesiyle birlikte Türkçe yazılır (ör. "İngiltere Premier Lig", "İtalya Serie A") ve branş ikonuyla
 (⚽ 🏀 🎾 🏎️ 🥊) gösterilir. Takımlar kısaltma yerine tam adlarıyla yazılır (ör. "Crystal Palace"). Sayfalarda yalnızca Türkçe haberler
 yer alır; İngilizce kaynaklar (BBC Sport) yalnızca gündem sayımında kullanılır ve Kaynakça'da anılır.
 
 **Tasarım:** "gece maçı" teması: koyu çim yeşili zemin, tebeşir beyazı saha çizgileri, canlı için kırmızı, takip için sarı vurgu.
-Başlıklarda skor tabelası havasında dar yazı tipi Barlow Condensed kullanılır. Yazı tipi siteyle birlikte sunulur
+Başlık, skor ve sayılarda dar yazı tipi Barlow Condensed; metin, not ve menülerde okunaklı Inter kullanılır. İkisi de siteyle birlikte sunulur
 (`public/fonts`, SIL Open Font License 1.1), dışarıdan yüklenmez, bu yüzden CSP gevşetilmez.
 
 **Efektler (kalıcı):**
