@@ -32,7 +32,7 @@ buildBulletin(new Date(), { prevDaily }).then((data) => {
   fs.writeFileSync(path.join(out, 'widget.html'), html
     .replace('<html lang="tr"', '<html lang="tr" data-mode="widget"')
     .replace(/<title>[^<]*<\/title>/, '<title>Spor Bülteni · Widget</title>\n  <meta name="robots" content="noindex">'));
-  for (const f of ['app.js', 'styles.css', 'og.png']) fs.copyFileSync(path.join(root, 'public', f), path.join(out, f));
+  for (const f of ['app.js', 'styles.css', 'og.png', 'sw.js']) fs.copyFileSync(path.join(root, 'public', f), path.join(out, f));
   fs.mkdirSync(path.join(out, 'fonts'), { recursive: true });
   for (const f of fs.readdirSync(path.join(root, 'public', 'fonts'))) fs.copyFileSync(path.join(root, 'public', 'fonts', f), path.join(out, 'fonts', f));
   fs.writeFileSync(path.join(out, 'data.json'), JSON.stringify(data));

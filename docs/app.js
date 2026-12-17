@@ -53,7 +53,7 @@
   }
 
   // ================= Tercihler (yalnızca bu tarayıcıda saklanır) =================
-  const DEFAULTS = { sports: { basketball: true, tennis: true, motorsport: true, other: true }, teams: [], follow: [], turkeyFirst: true, notify: false };
+  const DEFAULTS = { sports: { basketball: true, tennis: true, motorsport: true, other: true }, teams: [], follow: [], turkeyFirst: true, notify: false, notifyAll: false };
   function loadPrefs() {
     try { const p = JSON.parse(localStorage.getItem(KEY) || 'null'); if (p) return { ...DEFAULTS, ...p, sports: { ...DEFAULTS.sports, ...p.sports } }; } catch { /* depolama kapalı olabilir */ }
     return JSON.parse(JSON.stringify(DEFAULTS));
@@ -143,6 +143,7 @@
   // Futbol sekmeleri: Tümü / ★ Takımlarım / Türkiye / ligler (öncelik sırasıyla)
   function leagueKeys(list) {
     const keys = [['all', 'Tümü']];
+    if (list.some((m) => m.status === 'live')) keys.push(['live', `● Canlı (${list.filter((m) => m.status === 'live').length})`]);
     if (list.some((m) => isFav(m) || isFollowed(m))) keys.push(['fav', '★ Takımlarım']);
     if (list.some((m) => m.turkish)) keys.push(['turkey', 'Türkiye']);
     const comps = new Map();
@@ -156,7 +157,7 @@
     for (const [s, l] of Object.entries(OTHER)) if (sportOn(s) && list.some((m) => m.sport === s)) keys.push([s, l]);
     return keys;
   }
-  const byTab = (t) => (m) => t === 'all' || (t === 'fav' ? isFav(m) || isFollowed(m) : t === 'turkey' ? m.turkish
+  const byTab = (t) => (m) => t === 'all' || (t === 'live' ? m.status === 'live' : t === 'fav' ? isFav(m) || isFollowed(m) : t === 'turkey' ? m.turkish
     : t.startsWith('c:') ? m.competition === t.slice(2) : m.sport === t);
   // Tüm haberler (öne çıkanlar + diğerleri) puana göre
   // Sayfalarda yalnızca Türkçe haberler gösterilir; İngilizce kaynaklar yalnızca gündem sayımında kullanılır.
@@ -283,8 +284,9 @@
       const otherLive = others.filter((m) => m.status === 'live').length;
 
       let h = hero(d, live);
+      if (LIVE_OK && !WIDGET && !prefs.notify) h += '<div class="notibar"><span>🔔 Gol olunca bildirim al</span><button class="btn" type="button" data-bell>Aç</button></div>';
       h += dailyBlock(d);
-      if (live.length) h += `<div><h2>Canlı</h2>${live.slice(0, 8).map((m) => row(m)).join('')}</div>`;
+      if (live.length) h += `<div><h2><span class="ldot" aria-hidden="true"></span>Canlı <a href="#maclar" data-tab-go="maclar:live">Tümü</a></h2>${live.slice(0, 8).map((m) => row(m)).join('')}</div>`;
       h += `<div><h2>Favorilerim <a href="#tercihler">Düzenle</a></h2>${mine.length ? mine.slice(0, 8).map((m) => row(m, { detail: true, countdownOn: true })).join('')
         : '<p class="hint">Favori yok. ☆ ile ekle.</p>'}</div>`;
       if (next.length) h += `<div><h2>Sıradaki <a href="#maclar">Tümü</a></h2>${next.map((m) => row(m, { countdownOn: true })).join('')}</div>`;
@@ -344,7 +346,8 @@
         <div class="pref"><h2>Diğer Sporlar</h2>
           ${Object.entries(OTHER).map(([k, l]) => sw(`sport:${k}`, l, sportOn(k))).join('')}</div>
         <div class="pref"><h2>Bildirim</h2>
-          ${sw('notify', 'Favori maçlarda bildir', prefs.notify, `Başlama, gol ve bitiş. Sayfa açıkken çalışır.${typeof Notification !== 'function' ? ' Bu tarayıcıda yalnızca ekranda gösterilir.' : Notification.permission === 'denied' ? ' Tarayıcı izni kapalı; yalnızca ekranda gösterilir.' : ''}`)}</div>
+          ${sw('notify', 'Gol bildirimi', prefs.notify, `Gol, başlama ve bitiş. Site bir sekmede açıkken gelir.${!HAS_N ? ' Bu tarayıcıda yalnızca ekranda çıkar.' : Notification.permission === 'denied' ? ' Tarayıcı izni kapalı; ayarlardan aç.' : ''}`)}
+          ${sw('notifyAll', 'Tüm canlı maçlar', prefs.notifyAll, 'Kapalıysa yalnızca favori ve ☆ maçlar.')}</div>
         <div class="pref"><h2>Sıralama</h2>
           ${sw('turkeyFirst', 'Türkiye maçları önde', prefs.turkeyFirst)}</div>
         <div class="pref"><h2>Sıfırla</h2><p>${prefs.follow.length} takip, ${prefs.teams.length} favori takım.</p>
@@ -387,6 +390,7 @@
     const nav = document.querySelectorAll('#nav a');
     nav.forEach((a) => { if (a.dataset.page === state.page) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
     moveInd();
+    const ln = $('live-n'); if (ln) { const n = state.data ? state.data.matches.live.filter(isFoot).length : 0; ln.textContent = n ? String(n) : ''; ln.hidden = !n; }
     const view = $('view');
     document.body.classList.toggle('wmode', WIDGET);
     if (!state.data && state.page !== 'tercihler') { view.innerHTML = '<p class="muted">Yükleniyor…</p>'; return; }
@@ -485,7 +489,7 @@
   }
 
   // ================= Canlı skor (tarayıcıdan doğrudan ESPN) =================
-  // Site yarım saatte bir derlenir; canlı maç varken skorlar 30 sn'de bir doğrudan kaynaktan çekilir.
+  // Site yarım saatte bir derlenir; canlı maç varken skorlar 15 sn'de bir doğrudan kaynaktan çekilir.
   // Yalnızca site.api.espn.com'a, yalnızca okuma isteği gider (CSP connect-src ile sınırlı). Gelen her metin kaçışlanır.
   const ESPN = 'https://site.api.espn.com/apis/site/v2/sports/';
   const LIVE_OK = !SITE && typeof fetch === 'function';
@@ -553,7 +557,7 @@
   }
   let polling = false;
   async function pollLive() {
-    if (!LIVE_OK || polling || document.hidden || !state.data) return;
+    if (!LIVE_OK || polling || !state.data || (document.hidden && !(prefs.notify && canNotify()))) return;
     const leagues = liveLeagues(); if (!leagues.length) return;
     polling = true;
     const now = Date.now(); const dates = `${nyYmd(now - 12 * 3600e3)}-${nyYmd(now)}`;
@@ -589,32 +593,64 @@
     } catch { /* ağ hatası: bir sonraki turda yeniden denenir */ } finally { polling = false; }
   }
   if (LIVE_OK) {
-    setInterval(pollLive, 30e3);
+    setInterval(pollLive, 15e3);
     document.addEventListener('visibilitychange', () => { if (!document.hidden) pollLive(); });
   }
 
-  // ================= Bildirim (favori ve takip edilen maçlar) =================
-  // Sunucu yoktur: bildirim yalnızca sayfa (ya da widget) açıkken çalışır. Ekranda her zaman kısa bir uyarı da çıkar.
-  const canNotify = () => typeof Notification === 'function' && Notification.permission === 'granted';
+  // ================= Bildirim (gol, başlama, bitiş) =================
+  // Sunucu yoktur: bildirim, site (ya da widget) bir sekmede açıkken gelir; sekme arka planda olsa da çalışır.
+  // Android Chrome sayfa içinden bildirim açamaz; bu yüzden yalnızca bildirim gösteren, önbellek tutmayan
+  // küçük bir hizmet çalışanı (sw.js) kullanılır. Ekranda her zaman kısa bir uyarı da çıkar.
+  const HAS_N = typeof Notification === 'function';
+  const canNotify = () => HAS_N && Notification.permission === 'granted';
+  let swReg = null;
+  async function swReady() {
+    if (swReg || SITE || WIDGET || !('serviceWorker' in navigator)) return swReg;
+    try { swReg = await navigator.serviceWorker.register('sw.js'); await navigator.serviceWorker.ready; } catch { swReg = null; }
+    return swReg;
+  }
+  async function notify(title, body, tag) {
+    if (!canNotify()) return;
+    const opt = { body, tag, renotify: true, lang: 'tr', vibrate: [180, 80, 180] };
+    try { const r = await swReady(); if (r) { await r.showNotification(title, opt); return; } } catch { /* aşağıdaki yola düş */ }
+    try { const n = new Notification(title, opt); n.onclick = () => { window.focus(); n.close(); }; } catch { /* yalnızca ekran uyarısı */ }
+  }
   function toast(text) {
     const box = $('toast'); if (!box) return;
     const el = document.createElement('div'); el.className = 'toast-i'; el.textContent = text;
     box.appendChild(el); setTimeout(() => el.remove(), 7000);
   }
+  const mine = (m) => isFav(m) || isFollowed(m);
+  const wants = (m) => mine(m) || (prefs.notify && prefs.notifyAll && isFoot(m));
   function announce(m, before) {
-    if (!(isFav(m) || isFollowed(m))) return;
+    if (!wants(m)) return;
     const sc = `${m.home.name} ${m.home.score ?? ''}–${m.away.score ?? ''} ${m.away.name}`;
-    let text = '';
-    if (before.status === 'pre' && m.status === 'live') text = `Başladı: ${m.home.name} – ${m.away.name}`;
-    else if (m.status === 'post' && before.status !== 'post') text = `Bitti: ${sc}`;
-    else if (m.status === 'live' && `${m.home.score}-${m.away.score}` !== before.score) {
-      const g = m.facts && m.facts.goals.length ? ` (${m.facts.goals[m.facts.goals.length - 1]})` : '';
-      text = `${m.sport === 'football' ? 'GOL' : 'Skor'}: ${sc}${g}`;
+    let title = ''; let body = '';
+    if (before.status === 'pre' && m.status === 'live') { title = 'Maç başladı'; body = `${m.home.name} – ${m.away.name}`; }
+    else if (m.status === 'post' && before.status !== 'post') { title = 'Maç bitti'; body = sc; }
+    else if (m.status === 'live' && m.sport === 'football' && `${m.home.score}-${m.away.score}` !== before.score) {
+      const [bh, ba] = before.score.split('-').map(Number);
+      const team = Number(m.home.score) > bh ? m.home.name : Number(m.away.score) > ba ? m.away.name : '';
+      const g = m.facts && m.facts.goals.length ? ` · ${m.facts.goals[m.facts.goals.length - 1]}` : '';
+      title = team ? `⚽ GOL · ${team}` : 'Skor değişti';
+      body = `${sc}${g}`;
     }
-    if (!text) return;
-    toast(text);
-    if (prefs.notify && canNotify()) { try { new Notification('Spor Bülteni', { body: text, tag: m.id, lang: 'tr' }); } catch { /* bu tarayıcı yalnızca ekran uyarısı gösterir */ } }
+    if (!title) return;
+    toast(`${title}: ${body}`);
+    if (prefs.notify) notify(title, `${body}\n${m.competition}`, m.id);
   }
+  // Bildirimi aç: tarayıcı izni istenir (yalnızca dokunuşla), izin varsa deneme bildirimi gönderilir
+  async function enableNotify() {
+    prefs.notify = true; savePrefs();
+    if (!HAS_N) { toast('Bu tarayıcı bildirim desteklemiyor; uyarılar ekranda çıkar.'); render(false); return; }
+    const p = Notification.permission === 'default' ? await Notification.requestPermission() : Notification.permission;
+    if (p === 'granted') {
+      await notify('Bildirim açık', prefs.notifyAll ? 'Canlı maçlarda gol, başlama ve bitiş.' : 'Favori ve ☆ maçlarda gol, başlama ve bitiş.', 'test');
+      if (!prefs.notifyAll && !prefs.teams.length && !prefs.follow.length) toast('Bildirim açık. Maçları ☆ ile takip et.');
+    } else toast('İzin verilmedi. Tarayıcı ayarlarından açabilirsin.');
+    render(false);
+  }
+  if (prefs.notify && canNotify()) swReady();
 
   // ================= Maç ayrıntısı (not açılınca) =================
   // Aralarındaki maçlar, son 5 maç skorları ve ilk 11. İstek yalnızca not açılınca yapılır.
@@ -704,6 +740,9 @@
       prefs.teams = prefs.teams.includes(n) ? prefs.teams.filter((x) => x !== n) : [...prefs.teams, n];
       savePrefs(); $('team-chips').innerHTML = teamChips(); return;
     }
+    if (e.target.closest('[data-bell]')) { enableNotify(); return; }
+    const tg = e.target.closest('[data-tab-go]');
+    if (tg) { const [pg, k] = tg.dataset.tabGo.split(':'); state.tab[pg] = k; return; }
     const cp = e.target.closest('[data-copy]');
     if (cp) {
       const ta = $(cp.dataset.copy); const done = () => { cp.textContent = 'Kopyalandı ✓'; setTimeout(() => { cp.textContent = 'Kodu kopyala'; }, 1800); };
@@ -724,9 +763,7 @@
     if (e.target.dataset && e.target.dataset.wopt) { state.wMatches = e.target.checked; render(false); return; }
     const p = e.target.dataset && e.target.dataset.pref; if (!p) return;
     if (p === 'notify') {
-      prefs.notify = e.target.checked; savePrefs();
-      if (prefs.notify && typeof Notification === 'function' && Notification.permission === 'default') Notification.requestPermission().then(() => render(false));
-      else render(false);
+      if (e.target.checked) enableNotify(); else { prefs.notify = false; savePrefs(); render(false); }
       return;
     }
     if (p.startsWith('sport:')) prefs.sports[p.slice(6)] = e.target.checked; else prefs[p] = e.target.checked;

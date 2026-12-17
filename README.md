@@ -87,14 +87,21 @@ tarayıcıda saklanır. Giriş bölümü her temada koyu kalır.
 **Saat:** Sayfanın en üstünde Türkiye saatini gösteren dijital saat (SS:DD:ss) vardır. Son güncelleme saati alt bilgidedir.
 
 **Canlı skor:** Site 30 dakikada bir derlenir. Canlı (ya da başlama saati geçmiş) futbol ve NBA maçı varken tarayıcı skorları
-30 saniyede bir doğrudan ESPN'den çeker (ESPN tarayıcı isteklerine izin verir; anahtar gerekmez). Skor, dakika, goller, liste ve kayan şerit
+15 saniyede bir doğrudan ESPN'den çeker (ESPN tarayıcı isteklerine izin verir; anahtar gerekmez). Skor, dakika, goller, liste ve kayan şerit
 güncellenir; alt bilgide "Canlı skor SS:DD" yazar. Yeni `data.json` daha eski skor getirirse tarayıcıdaki canlı skor korunur.
 
 **Maç ayrıntısı:** Futbol maçında nota dokununca ESPN'den aralarındaki son maçlar, iki takımın skorlu son 5 maçı, açıklandıysa ilk 11
 (maçtan yaklaşık 1 saat önce) gösterilir. Bahis oranı gösterilmez.
 
-**Bildirim:** Tercihlerim > Bildirim açıksa favori ve takip edilen maçlarda başlama, gol ve bitiş tarayıcı bildirimiyle duyurulur.
-Sunucu olmadığı için yalnızca sayfa (ya da widget) açıkken çalışır; bildirim desteklemeyen tarayıcılarda (ör. iPhone Safari) ekranda kısa uyarı çıkar.
+**Bildirim:** Ana sayfadaki "🔔 Gol olunca bildirim al → Aç" düğmesi ya da Tercihlerim > Bildirim ile açılır. Gol (golü atan takım ve
+oyuncuyla), başlama ve bitişte tarayıcı bildirimi gelir; ekranda da kısa uyarı çıkar. Varsayılan olarak favori ve ☆ ile takip edilen
+maçlar içindir; "Tüm canlı maçlar" açılırsa bütün canlı futbol maçları için gelir. Site bir sekmede açık olduğu sürece sekme arka
+planda olsa da çalışır (tarayıcılar arka plandaki sekmeleri yavaşlatabilir; bildirim birkaç saniye ile bir dakika arası gecikebilir).
+Android Chrome'da bildirim için yalnızca bildirim gösteren küçük bir hizmet çalışanı (`sw.js`) kaydedilir: önbellek tutmaz,
+istek yakalamaz, uygulama kurulumu sağlamaz. Site kapalıyken bildirim gelmez (bunun için sunucu gerekir). iPhone Safari site
+bildirimini desteklemez; orada uyarı yalnızca ekranda çıkar.
+
+**Canlı:** Menüde Maçlar'ın üstünde canlı futbol maçı sayısı kırmızı rozetle görünür; Maçlar sayfasında "● Canlı" sekmesi vardır.
 
 **Paylaşım önizlemesi:** WhatsApp, Telegram ve sosyal ağlarda bağlantı paylaşılınca başlık, açıklama ve `og.png` görseli görünür.
 

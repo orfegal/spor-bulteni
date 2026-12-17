@@ -394,6 +394,16 @@ h3 .ico { font-size: 15px; }
 .foot { max-width: 860px; margin: 0 auto; padding: 14px 18px 40px; color: var(--faint); font-size: 13px; border-top: 1px solid var(--line2); }
 .foot p { margin: 4px 0; }
 
+/* ---------------- Canlı: menü rozeti, nokta, bildirim çubuğu ---------------- */
+.nav a { position: relative; }
+.nbadge { min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--live); color: #fff; font: 700 11px/18px var(--body); text-align: center; letter-spacing: 0; }
+.nbadge[hidden] { display: none; }
+@media (max-width: 640px) { .nbadge { position: absolute; top: 2px; right: 8px; } }
+.ldot { display: inline-block; width: 10px; height: 10px; margin-right: 8px; border-radius: 50%; background: var(--live); vertical-align: middle; animation: lpulse 1.4s ease-in-out infinite; }
+@keyframes lpulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(var(--live-rgb),.6); } 50% { box-shadow: 0 0 0 6px rgba(var(--live-rgb),0); } }
+.notibar { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 14px; border-radius: 14px; background: var(--bg2); border: 1px solid var(--line); font-weight: 600; }
+.notibar .btn { margin: 0; }
+
 /* ---------------- Ekran uyarısı (favori maçta gol, başlama, bitiş) ---------------- */
 .toast { position: fixed; z-index: 50; left: 50%; bottom: 22px; transform: translateX(-50%); display: flex; flex-direction: column; gap: 8px; width: min(92vw, 420px); pointer-events: none; }
 .toast-i { padding: 11px 16px; border-radius: 14px; background: var(--bg3); color: var(--text); border: 1px solid var(--star); box-shadow: 0 10px 30px rgba(0,0,0,.35); font-weight: 600; animation: toastIn .35s var(--ease) both, toastOut .4s ease 6.5s forwards; }
