@@ -471,7 +471,7 @@ html:has(body.wmode), body.wmode { background: var(--bg); height: 100%; }
 @media (max-width: 640px) {
   .top { backdrop-filter: none; background: var(--bg); } /* backdrop-filter, sabit alt çubuğun konumunu bozar */
   .nav { position: fixed; bottom: 0; left: 0; right: 0; max-width: none; z-index: 20; background: rgba(var(--bg-rgb),.97); border-top: 1px solid var(--line); padding: 6px 4px calc(6px + env(safe-area-inset-bottom)); justify-content: space-around; overflow: visible; }
-  .nav a { flex-direction: column; gap: 3px; padding: 6px 2px; font-size: 11px; min-width: 52px; border-radius: 12px; transition: color .25s, background .25s; }
+  .nav a { flex-direction: column; gap: 3px; padding: 6px 1px; font-size: 10.5px; min-width: 46px; border-radius: 12px; transition: color .25s, background .25s; }
   .nav a[aria-current="page"] { background: var(--bg3); color: var(--star); }
   .nav-ind { display: none; }
   .nav .long { display: none; } .nav .short { display: inline; }
@@ -524,7 +524,7 @@ html:has(body.wmode), body.wmode { background: var(--bg); height: 100%; }
 @media (max-width: 640px) {
   [data-theme="altin"] .nav { position: fixed; left: 10px; right: 10px; bottom: calc(10px + env(safe-area-inset-bottom)); margin: 0; padding: 6px 4px; border-radius: 22px;
     background: linear-gradient(180deg, rgba(34,35,41,.98), rgba(20,21,25,.98)); border: 1px solid rgba(233,190,85,.22); box-shadow: 0 18px 40px -12px rgba(0,0,0,.9); }
-  [data-theme="altin"] .nav a { font-size: 11.5px; letter-spacing: .05em; padding: 7px 2px; color: #ece7db; }
+  [data-theme="altin"] .nav a { font-size: 10.5px; letter-spacing: .03em; padding: 7px 1px; color: #ece7db; }
   [data-theme="altin"] .nav a svg { stroke: #ece7db; }
   [data-theme="altin"] .nav a[aria-current="page"] { background: rgba(233,190,85,.12); color: var(--star); }
   [data-theme="altin"] .nav a[aria-current="page"] svg { stroke: var(--star); }

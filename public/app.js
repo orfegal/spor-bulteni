@@ -4,7 +4,7 @@
   const TZ = 'Europe/Istanbul';
   // Uygulama futbol odaklıdır; diğer branşlar ayrı "Diğer Sporlar" sayfasında yer alır.
   const OTHER = { basketball: 'Basketbol', tennis: 'Tenis', motorsport: 'Motor Sporları', other: 'Diğer' };
-  const PAGES = ['ana', 'maclar', 'sonuclar', 'haberler', 'diger', 'tercihler'];
+  const PAGES = ['ana', 'canli', 'maclar', 'sonuclar', 'haberler', 'diger', 'tercihler'];
   const isFoot = (x) => (x.sport || x.category) === 'football';
   const PER_LEAGUE = 5;
   const DATA_URL = document.documentElement.dataset.src || '/api/bulletin';
@@ -143,7 +143,6 @@
   // Futbol sekmeleri: Tümü / ★ Takımlarım / Türkiye / ligler (öncelik sırasıyla)
   function leagueKeys(list) {
     const keys = [['all', 'Tümü']];
-    if (list.some((m) => m.status === 'live')) keys.push(['live', `● Canlı (${list.filter((m) => m.status === 'live').length})`]);
     if (list.some((m) => isFav(m) || isFollowed(m))) keys.push(['fav', '★ Takımlarım']);
     if (list.some((m) => m.turkish)) keys.push(['turkey', 'Türkiye']);
     const comps = new Map();
@@ -157,7 +156,7 @@
     for (const [s, l] of Object.entries(OTHER)) if (sportOn(s) && list.some((m) => m.sport === s)) keys.push([s, l]);
     return keys;
   }
-  const byTab = (t) => (m) => t === 'all' || (t === 'live' ? m.status === 'live' : t === 'fav' ? isFav(m) || isFollowed(m) : t === 'turkey' ? m.turkish
+  const byTab = (t) => (m) => t === 'all' || (t === 'fav' ? isFav(m) || isFollowed(m) : t === 'turkey' ? m.turkish
     : t.startsWith('c:') ? m.competition === t.slice(2) : m.sport === t);
   // Tüm haberler (öne çıkanlar + diğerleri) puana göre
   // Sayfalarda yalnızca Türkçe haberler gösterilir; İngilizce kaynaklar yalnızca gündem sayımında kullanılır.
@@ -286,7 +285,7 @@
       let h = hero(d, live);
       if (LIVE_OK && !WIDGET && !prefs.notify) h += '<div class="notibar"><span>🔔 Gol olunca bildirim al</span><button class="btn" type="button" data-bell>Aç</button></div>';
       h += dailyBlock(d);
-      if (live.length) h += `<div><h2><span class="ldot" aria-hidden="true"></span>Canlı <a href="#maclar" data-tab-go="maclar:live">Tümü</a></h2>${live.slice(0, 8).map((m) => row(m)).join('')}</div>`;
+      if (live.length) h += `<div><h2><span class="ldot" aria-hidden="true"></span>Canlı <a href="#canli">Tümü</a></h2>${live.slice(0, 8).map((m) => row(m)).join('')}</div>`;
       h += `<div><h2>Favorilerim <a href="#tercihler">Düzenle</a></h2>${mine.length ? mine.slice(0, 8).map((m) => row(m, { detail: true, countdownOn: true })).join('')
         : '<p class="hint">Favori yok. ☆ ile ekle.</p>'}</div>`;
       if (next.length) h += `<div><h2>Sıradaki <a href="#maclar">Tümü</a></h2>${next.map((m) => row(m, { countdownOn: true })).join('')}</div>`;
@@ -295,8 +294,21 @@
       if (others.length) h += `<a class="teaser" href="#diger"><span><b>Diğer Sporlar</b>Bugün ${others.length} karşılaşma${otherLive ? `, ${otherLive} canlı` : ''}</span><i aria-hidden="true">→</i></a>`;
       return h;
     },
+    // Canlı: şu an oynanan maçlar (futbol önce, sonra seçili diğer branşlar)
+    canli(d) {
+      const foot = d.matches.live.filter(isFoot);
+      const other = d.matches.live.filter((m) => !isFoot(m) && sportOn(m.sport));
+      const t = foot.length > 1 ? tabs('canli', leagueKeys(foot)) : '';
+      const items = foot.filter(byTab(foot.length > 1 ? state.tab.canli || 'all' : 'all'));
+      const bell = LIVE_OK && !prefs.notify ? '<div class="notibar"><span>🔔 Gol olunca bildirim al</span><button class="btn" type="button" data-bell>Aç</button></div>' : '';
+      const soon = d.matches.upcoming.filter((m) => isFoot(m) && m.status === 'pre' && ts(m) > Date.now()).sort((a, b) => ts(a) - ts(b)).slice(0, 5);
+      return `<div><h1><span class="ldot" aria-hidden="true"></span>Canlı</h1>${t}</div>${bell}
+        <div>${items.length ? grouped(items, 'live', { detail: true }) : `<p class="hint">${foot.length ? 'Bu seçimde canlı maç yok.' : 'Şu an canlı futbol maçı yok.'}</p>`}</div>
+        ${other.length ? `<div><h2>Diğer sporlar</h2>${grouped(other, 'o-live', { detail: true })}</div>` : ''}
+        ${!foot.length && soon.length ? `<div><h2>Sıradaki</h2>${soon.map((m) => row(m, { countdownOn: true })).join('')}</div>` : ''}`;
+    },
     maclar(d) {
-      const list = [...d.matches.live, ...d.matches.upcoming].filter(isFoot);
+      const list = d.matches.upcoming.filter(isFoot);
       const t = tabs('maclar', leagueKeys(list));
       const items = list.filter(byTab(state.tab.maclar));
       return `<div><h1>Maçlar</h1>${t}</div>
@@ -390,7 +402,7 @@
     const nav = document.querySelectorAll('#nav a');
     nav.forEach((a) => { if (a.dataset.page === state.page) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
     moveInd();
-    const ln = $('live-n'); if (ln) { const n = state.data ? state.data.matches.live.filter(isFoot).length : 0; ln.textContent = n ? String(n) : ''; ln.hidden = !n; }
+    const ln = $('live-n'); if (ln) { const n = state.data ? state.data.matches.live.filter((m) => isFoot(m) || sportOn(m.sport)).length : 0; ln.textContent = n ? String(n) : ''; ln.hidden = !n; }
     const view = $('view');
     document.body.classList.toggle('wmode', WIDGET);
     if (!state.data && state.page !== 'tercihler') { view.innerHTML = '<p class="muted">Yükleniyor…</p>'; return; }
@@ -493,7 +505,7 @@
   // Yalnızca site.api.espn.com'a, yalnızca okuma isteği gider (CSP connect-src ile sınırlı). Gelen her metin kaçışlanır.
   const ESPN = 'https://site.api.espn.com/apis/site/v2/sports/';
   const LIVE_OK = !SITE && typeof fetch === 'function';
-  const ST_TR = { FT: 'MS', 'Full Time': 'MS', Final: 'Bitti', HT: 'İY', Halftime: 'Devre arası', AET: 'Uzatmalarda bitti', 'FT-Pens': 'Penaltılarla bitti', 'End of Period': 'Periyot sonu', 'Final/OT': 'Uzatmada bitti' };
+  const ST_TR = { FT: 'MS', 'Full Time': 'MS', Final: 'Bitti', HT: 'İY', Halftime: 'Devre arası', AET: 'Uzatmalarda bitti', 'FT-Pens': 'Penaltılarla bitti', 'End of Period': 'Periyot sonu', 'Final/OT': 'Uzatmada bitti', '1st': '1. set', '2nd': '2. set', '3rd': '3. set', '4th': '4. set', '5th': '5. set' };
   const stTr = (s) => ST_TR[s] || s;
   const nyYmd = (t) => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit' }).format(t).replace(/-/g, '');
   function espnStatus(st) {
@@ -741,8 +753,6 @@
       savePrefs(); $('team-chips').innerHTML = teamChips(); return;
     }
     if (e.target.closest('[data-bell]')) { enableNotify(); return; }
-    const tg = e.target.closest('[data-tab-go]');
-    if (tg) { const [pg, k] = tg.dataset.tabGo.split(':'); state.tab[pg] = k; return; }
     const cp = e.target.closest('[data-copy]');
     if (cp) {
       const ta = $(cp.dataset.copy); const done = () => { cp.textContent = 'Kopyalandı ✓'; setTimeout(() => { cp.textContent = 'Kodu kopyala'; }, 1800); };

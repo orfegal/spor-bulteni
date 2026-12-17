@@ -53,7 +53,8 @@ Tek dosyalık uygulama, adres çubuğundaki `#` ile sayfa sayfa gezilir (mobilde
 | Sayfa | İçerik |
 |---|---|
 | `#ana` Ana Sayfa | Günün özeti, Günün Yorumu, canlı maçlar, favoriler, sıradaki maçlar (geri sayımlı), **Gündem** (konuşulan maçlar + ilk 3 haber), Diğer Sporlar bağlantısı |
-| `#maclar` Maçlar | Canlı ve yaklaşan futbol maçları; Türkiye / ★ Takımlarım / lig sekmeleri; ☆ ile maç takibi |
+| `#canli` Canlı | Şu an oynanan maçlar: futbol (lig sekmeli), altında seçili diğer branşlar; canlı maç yoksa sıradaki 5 maç. Menüde canlı maç sayısı rozeti |
+| `#maclar` Maçlar | Yaklaşan futbol maçları; Türkiye / ★ Takımlarım / lig sekmeleri; ☆ ile maç takibi |
 | `#sonuclar` Sonuçlar | Tamamlanan futbol maçları ve golcüler |
 | `#haberler` Gündem | Haberlerde en çok konuşulan maçlar ve futbol haberleri (Türkiye / Dünya) |
 | `#diger` Diğer Sporlar | Basketbol, tenis, motor sporları, UFC: canlı/yaklaşan, sonuçlar, gündem ve haberler |
@@ -101,7 +102,7 @@ Android Chrome'da bildirim için yalnızca bildirim gösteren küçük bir hizme
 istek yakalamaz, uygulama kurulumu sağlamaz. Site kapalıyken bildirim gelmez (bunun için sunucu gerekir). iPhone Safari site
 bildirimini desteklemez; orada uyarı yalnızca ekranda çıkar.
 
-**Canlı:** Menüde Maçlar'ın üstünde canlı futbol maçı sayısı kırmızı rozetle görünür; Maçlar sayfasında "● Canlı" sekmesi vardır.
+**Canlı:** Canlı maçlar ayrı bir kategoridedir (menüde "Canlı", canlı maç sayısı kırmızı rozetle). Maçlar sayfası yalnızca yaklaşan maçları gösterir.
 
 **Paylaşım önizlemesi:** WhatsApp, Telegram ve sosyal ağlarda bağlantı paylaşılınca başlık, açıklama ve `og.png` görseli görünür.
 
