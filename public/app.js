@@ -3,7 +3,7 @@
   // ================= Ayarlar ve yardımcılar =================
   const TZ = 'Europe/Istanbul';
   // Uygulama futbol odaklıdır; diğer branşlar ayrı "Diğer Sporlar" sayfasında yer alır.
-  const OTHER = { basketball: 'Basketbol', tennis: 'Tenis', motorsport: 'Motor Sporları', other: 'Diğer' };
+  const OTHER = { basketball: 'Basketbol', volleyball: 'Voleybol', tennis: 'Tenis', motorsport: 'Motor Sporları', other: 'Diğer' };
   const PAGES = ['ana', 'canli', 'maclar', 'sonuclar', 'haberler', 'diger', 'tercihler'];
   const isFoot = (x) => (x.sport || x.category) === 'football';
   const PER_LEAGUE = 5;
@@ -21,7 +21,7 @@
 
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   // Ziyaretçi başka siteye yönlendirilmez: sitede dış bağlantı yoktur.
-  const ICON = { football: '⚽', basketball: '🏀', tennis: '🎾', motorsport: '🏎️', other: '🥊' };
+  const ICON = { football: '⚽', basketball: '🏀', volleyball: '🏐', tennis: '🎾', motorsport: '🏎️', other: '🥊' };
   const comp = (m) => `<span class="ico" aria-hidden="true">${ICON[m.sport] || '🏅'}</span>${esc(m.competition)}`;
   const f = (o) => new Intl.DateTimeFormat('tr-TR', { timeZone: TZ, ...o });
   const hm = f({ hour: '2-digit', minute: '2-digit' });
@@ -54,7 +54,7 @@
   }
 
   // ================= Tercihler (yalnızca bu tarayıcıda saklanır) =================
-  const DEFAULTS = { sports: { basketball: true, tennis: true, motorsport: true, other: true }, teams: [], follow: [], turkeyFirst: true, notify: false, notifyAll: false };
+  const DEFAULTS = { sports: { basketball: true, volleyball: true, tennis: true, motorsport: true, other: true }, teams: [], follow: [], turkeyFirst: true, notify: false, notifyAll: false };
   function loadPrefs() {
     try { const p = JSON.parse(localStorage.getItem(KEY) || 'null'); if (p) return { ...DEFAULTS, ...p, sports: { ...DEFAULTS.sports, ...p.sports } }; } catch { /* depolama kapalı olabilir */ }
     return JSON.parse(JSON.stringify(DEFAULTS));
@@ -182,10 +182,10 @@
     [...comps.entries()].sort((a, b) => b[1] - a[1]).forEach(([c]) => keys.push([`c:${c}`, c]));
     return keys;
   }
-  function sportKeys(list) {
+  function sportKeys(list, extra = new Set()) {
     const keys = [['all', 'Tümü']];
     if (list.some((m) => isFav(m) || isFollowed(m))) keys.push(['fav', '★ Takımlarım']);
-    for (const [s, l] of Object.entries(OTHER)) if (sportOn(s) && list.some((m) => m.sport === s)) keys.push([s, l]);
+    for (const [s, l] of Object.entries(OTHER)) if (sportOn(s) && (extra.has(s) || list.some((m) => m.sport === s))) keys.push([s, `${ICON[s] || ''} ${l}`.trim()]);
     return keys;
   }
   const byTab = (t) => (m) => t === 'all' || (t === 'fav' ? isFav(m) || isFollowed(m) : t === 'turkey' ? m.turkish
@@ -391,7 +391,9 @@
       const vis = (m) => !isFoot(m) && sportOn(m.sport);
       const upcoming = [...d.matches.live, ...d.matches.upcoming].filter(vis);
       const results = d.matches.results.filter(vis);
-      const t = tabs('diger', sportKeys([...upcoming, ...results]));
+      // Haberi ya da "veri yok" notu olan branşın da sekmesi olur (ör. maç verisi sınırlı voleybol)
+      const extra = new Set([...allNews(d).map((n) => n.category), ...(d.notConnected || []).map((x) => x.sport)]);
+      const t = tabs('diger', sportKeys([...upcoming, ...results], extra));
       const f = byTab(state.tab.diger);
       const cat = state.tab.diger;
       const news = allNews(d).filter((n) => !isFoot(n) && sportOn(n.category) && (cat === 'all' || cat === 'fav' || n.category === cat)).slice(0, 6);
@@ -402,7 +404,7 @@
         <div><h2>Maçlar</h2>${up.length ? grouped(up, 'o-today', {}) : '<p class="hint">Maç yok.</p>'}</div>
         <div><h2>Sonuçlar</h2>${rs.length ? grouped(rs, 'o-res', { detail: true }) : '<p class="hint">Biten maç yok.</p>'}</div>
         ${bz || news.length ? `<div><h2>Gündem</h2>${bz}${news.length ? newsList(news) : ''}</div>` : ''}
-        ${nc.length ? `<p class="hint">Veri yok: ${esc(nc.map((x) => x.name).join(', '))}.</p>` : ''}`;
+        ${nc.length ? `<p class="hint">Veri yok: ${esc(nc.map((x) => `${x.name}${x.note ? ` (${x.note})` : ''}`).join('; '))}.</p>` : ''}`;
     },
     tercihler() {
       const sw = (id, label, on, desc = '') => `<label class="sw"><span>${label}${desc ? `<small>${desc}</small>` : ''}</span><input type="checkbox" data-pref="${id}" ${on ? 'checked' : ''}></label>`;

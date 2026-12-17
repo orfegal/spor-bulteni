@@ -43,6 +43,7 @@ tarayıcı (public/)  ──GET /api/bulletin──▶  server.js  ──▶ lib
 | Formula 1 | ESPN | Seanslar ve ilk 3 |
 | UFC | ESPN | Ana kartın ilk 3 dövüşü |
 | EuroLeague, EuroCup | EuroLeague resmî API (`api-live.euroleague.net`) | Periyot skorları |
+| Efeler Ligi (voleybol, erkekler) | TheSportsDB | `THESPORTSDB_KEY` yoksa herkese açık test anahtarıyla yalnızca sıradaki ve son maç (sayfada belirtilir); anahtarla tüm maçlar. Sultanlar Ligi için ücretsiz kaynak yok; sayfada "Veri yok" yazar. |
 | Basketbol Süper Ligi, Türkiye voleybol ligi | TheSportsDB | **Yalnızca `THESPORTSDB_KEY` (premium) tanımlıysa.** Ücretsiz anahtar lig başına 1 maç döndürdüğü için yanıltıcı olur; bu yüzden varsayılan kapalı. |
 | Haberler | Anadolu Ajansı Spor RSS, TRT Haber Spor RSS, BBC Sport RSS (genel + futbol) | Yayın tarihi olmayan veya 24 saatten eski haberler elenir. |
 
