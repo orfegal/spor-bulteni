@@ -566,3 +566,10 @@ h3 .ico { font-size: 15px; }
 .anim .view.enter .row, .anim .view.enter .bz, .anim .view.enter .news li { animation: in .45s var(--ease) both; animation-delay: calc(var(--i, 0) * 35ms + .1s); }
 .flash { animation: flip .9s var(--ease); display: inline-block; }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+/* Lig başlığı: tıklanınca o ligin tüm maçları */
+.h3-link { all: unset; cursor: pointer; display: inline-flex; align-items: center; gap: 10px; color: inherit; border-radius: 6px; }
+.h3-link:hover { color: var(--star); }
+.h3-link:focus-visible { outline: 2px solid var(--star); outline-offset: 3px; }
+.h3-go { font-size: 16px; line-height: 1; transition: transform .2s var(--ease); }
+.h3-link:hover .h3-go { transform: translateX(3px); }
+.h2-sub { font: 500 13px/1 var(--body); color: var(--faint); }

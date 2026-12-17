@@ -145,9 +145,11 @@
       g.items.sort((a, b) => (b.status === 'live') - (a.status === 'live') || (isFav(b) || isFollowed(b)) - (isFav(a) || isFollowed(a))
         || (key === 'res' ? ts(b) - ts(a) : ts(a) - ts(b)));
       const k = `${key}|${g.name}`;
-      const shown = state.open.has(k) ? g.items : g.items.slice(0, PER_LEAGUE);
+      const shown = state.open.has(k) || opts.full ? g.items : g.items.slice(0, PER_LEAGUE);
       const rest = g.items.length - shown.length;
-      return `<section><h3>${comp(g.items[0])}</h3>${shown.map((m) => row(m, opts)).join('')}${rest > 0 ? `<button class="more" type="button" data-open="${esc(k)}">+ ${rest} maç daha</button>` : ''}</section>`;
+      // Lig başlığına tıklanınca o ligin tüm maçları açılır (opts.page verilen sayfalarda)
+      const h = opts.page ? `<button type="button" class="h3-link" data-tab="${opts.page}:${esc(`c:${g.name}`)}" title="Bu ligin tüm maçları">${comp(g.items[0])}<span class="h3-go" aria-hidden="true">›</span></button>` : comp(g.items[0]);
+      return `<section><h3>${h}</h3>${shown.map((m) => row(m, opts)).join('')}${rest > 0 ? `<button class="more" type="button" data-open="${esc(k)}">+ ${rest} maç daha</button>` : ''}</section>`;
     }).join('');
   }
 
@@ -367,19 +369,31 @@
     },
     maclar(d) {
       const all = upcomingFoot(d);
+      // Lig sekmeleri önümüzdeki 7 günün tüm liglerini içerir
+      const t = tabs('maclar', leagueKeys(all));
+      const tb = state.tab.maclar;
+      const lead = '<p class="pref-lead">Saatler Türkiye saatiyle (TSİ).</p>';
+      if (tb.startsWith('c:')) {
+        // Bir lig seçilince o ligin bütün maçları gün gün gösterilir (gün seçiminden bağımsız)
+        const items = all.filter(byTab(tb)).sort((a, b) => ts(a) - ts(b));
+        const days = new Map();
+        for (const m of items) { if (!days.has(dayKey(m))) days.set(dayKey(m), []); days.get(dayKey(m)).push(m); }
+        const today = trYmd(Date.now()); const tom = trYmd(Date.now() + 864e5);
+        const dl = (k, m) => (k === today ? 'Bugün' : k === tom ? 'Yarın' : wdDay(new Date(m.start)));
+        return `<div><h1>Maçlar</h1>${lead}${t}</div>
+          <div><h2>${esc(tb.slice(2))} <small class="h2-sub">${items.length} maç · 7 gün</small></h2>${items.length ? [...days.entries()].map(([k, ms]) => `<section><h3>${esc(dl(k, ms[0]))}</h3>${ms.map((m) => row(m, {})).join('')}</section>`).join('') : '<p class="hint">Maç yok.</p>'}</div>`;
+      }
       const dt = dayTabs(all, true);
-      const list = all.filter(byDay);
-      const t = tabs('maclar', leagueKeys(list));
-      const items = list.filter(byTab(state.tab.maclar));
-      return `<div><h1>Maçlar</h1><p class="pref-lead">Saatler Türkiye saatiyle (TSİ).</p>${dt}${t}</div>
-        <div>${items.length ? grouped(items, 'today', {}) : '<p class="hint">Maç yok.</p>'}</div>`;
+      const items = all.filter(byDay).filter(byTab(tb));
+      return `<div><h1>Maçlar</h1>${lead}${dt}${t}</div>
+        <div>${items.length ? grouped(items, 'today', { page: 'maclar' }) : '<p class="hint">Bu gün için seçili sekmede maç yok; başka bir gün seçin.</p>'}</div>`;
     },
     sonuclar(d) {
       const list = d.matches.results.filter(isFoot);
       const t = tabs('sonuclar', leagueKeys(list));
       const items = list.filter(byTab(state.tab.sonuclar));
       return `<div><h1>Sonuçlar</h1>${t}</div>
-        <div>${items.length ? grouped(items, 'res', { detail: true }) : '<p class="hint">Biten maç yok.</p>'}</div>`;
+        <div>${items.length ? grouped(items, 'res', { detail: true, page: 'sonuclar', full: state.tab.sonuclar.startsWith('c:') }) : '<p class="hint">Biten maç yok.</p>'}</div>`;
     },
     haberler(d) {
       // Tüm branşların haberleri burada; sekmeler: Tümü, Türkiye, ardından haberi olan her açık spor
@@ -824,7 +838,7 @@
   // ================= Olaylar =================
   document.addEventListener('click', (e) => {
     const t = e.target.closest('[data-tab]');
-    if (t) { const v = t.dataset.tab; const i = v.indexOf(':'); state.tab[v.slice(0, i)] = v.slice(i + 1); render(false); return; }
+    if (t) { const v = t.dataset.tab; const i = v.indexOf(':'); state.tab[v.slice(0, i)] = v.slice(i + 1); render(false); if (t.classList.contains('h3-link')) window.scrollTo({ top: 0, behavior: 'smooth' }); return; }
     const nt = e.target.closest('[data-note]');
     if (nt) {
       const id = nt.dataset.note; if (state.notes.has(id)) state.notes.delete(id); else state.notes.add(id);
