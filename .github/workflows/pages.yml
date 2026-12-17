@@ -36,6 +36,9 @@ jobs:
         env:
           # İsteğe bağlı: depo ayarlarında bu gizli anahtar tanımlanırsa Basketbol Süper Ligi ve voleybol skorları eklenir
           THESPORTSDB_KEY: ${{ secrets.THESPORTSDB_KEY }}
+      - name: Sayfaları dene (duman testi)
+        # Her sayfa başsız Chrome'da açılır; boş ya da hatalı sayfa varsa site yayınlanmaz
+        run: node scripts/smoke.js docs
       - name: docs/ klasörünü gönder
         run: |
           git config user.name "github-actions[bot]"

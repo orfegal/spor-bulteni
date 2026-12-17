@@ -130,11 +130,11 @@
     const fl = isFollowed(m);
     return `<div class="row${isFav(m) ? ' fav' : ''}${m.status === 'live' ? ' is-live' : ''}" data-id="${esc(m.id)}">
       <span class="${cls}">${t}</span>
-      <span class="m">${m.note ? `<button class="mt" type="button" data-note="${esc(m.id)}" aria-expanded="${state.notes.has(m.id)}">${teams}</button>` : teams}${cd}</span>
+      <span class="m">${m.note || m.stats || m.events ? `<button class="mt" type="button" data-note="${esc(m.id)}" aria-expanded="${state.notes.has(m.id)}">${teams}</button>` : teams}${cd}</span>
       <span class="s">${score}</span>
       <button class="follow" type="button" data-follow="${esc(m.id)}" aria-pressed="${fl}" aria-label="${fl ? 'Takibi bırak' : 'Maçı takip et'}" title="${fl ? 'Takibi bırak' : 'Takip et'}">${fl ? '★' : '☆'}</button>
       ${d ? `<span class="d">${esc(d)}</span>` : ''}
-      ${m.note && state.notes.has(m.id) ? `<div class="mnote">${noteBody(m, noteLines(m))}${detailHtml(m)}</div>` : ''}
+      ${(m.note || m.stats || m.events) && state.notes.has(m.id) ? `<div class="mnote">${noteBody(m, noteLines(m))}${statsHtml(m)}${detailHtml(m)}</div>` : ''}
     </div>`;
   }
 
@@ -477,6 +477,16 @@
         if ((/^Türkiye/.test(m.competition) && !/1\. Lig/.test(m.competition)) || TR_TEAM_RE.test(s.fullName)) tr.set(s.fullName, s.name);
       }
     }
+    // Puan durumundan gelen tam takım listeleri: maçı olmayan yabancı takımlar da seçilebilir
+    for (const g of (state.data && state.data.teams) || []) {
+      if (!sportOn(g.sport)) continue;
+      if (!byComp.has(g.c)) byComp.set(g.c, { sport: g.sport, teams: new Map() });
+      for (const full of g.t) {
+        if (!names.has(full)) names.set(full, full);
+        byComp.get(g.c).teams.set(full, names.get(full)); if (!sportOf.has(full)) sportOf.set(full, g.sport);
+        if (/^Türkiye/.test(g.c) && !/1\. Lig/.test(g.c)) tr.set(full, names.get(full));
+      }
+    }
     // Aynı adlı futbol ve basketbol takımları (Fenerbahçe, Beşiktaş …) karışmasın diye karışık listelerde branş işareti
     const chip = (full, name, ico = false) => { const on = prefs.teams.includes(full); return `<button class="chip" type="button" data-team="${esc(full)}" aria-pressed="${on}" title="${esc(full)}">${on ? '★ ' : ''}${ico && sportOf.get(full) !== 'football' ? `${ICON[sportOf.get(full)] || ''} ` : ''}${esc(name)}</button>`; };
     const sorted = (mp) => [...mp.entries()].sort((a, b) => a[1].localeCompare(b[1], 'tr'));
@@ -485,7 +495,7 @@
       const hit = sorted(names).filter(([full, name]) => full.toLocaleLowerCase('tr').includes(q) || name.toLocaleLowerCase('tr').includes(q));
       return `${sel}<h3 class="pref-sub">Arama sonucu</h3>${hit.length ? `<div class="chips">${hit.map(([f, n]) => chip(f, n, true)).join('')}</div>` : '<p class="hint">Takım bulunamadı.</p>'}`;
     }
-    const comps = [...byComp.entries()].sort((a, b) => (b[1].sport === 'football') - (a[1].sport === 'football') || a[0].localeCompare(b[0], 'tr'));
+    const comps = [...byComp.entries()].sort((a, b) => (b[1].sport === 'football') - (a[1].sport === 'football') || /^Türkiye/.test(b[0]) - /^Türkiye/.test(a[0]) || a[0].localeCompare(b[0], 'tr'));
     return `${sel}
       ${tr.size ? `<h3 class="pref-sub">🇹🇷 Türk takımları</h3><div class="chips">${sorted(tr).map(([f, n]) => chip(f, n, true)).join('')}</div>` : ''}
       <h3 class="pref-sub">Tüm ligler</h3>
@@ -792,7 +802,39 @@
   const dmy = (iso) => new Intl.DateTimeFormat('tr-TR', { timeZone: TZ, day: '2-digit', month: '2-digit', year: 'numeric' }).format(new Date(iso));
   const RES = { W: 'G', D: 'B', L: 'M' };
   const trN = (s) => String(s || '?').replace(/[A-Za-z]+/g, (w) => ((state.data && state.data.trNames) || {})[w] || w);
+  // Sunucudaki lib/sources/espn.js matchStats ile aynı kurallar (canlı sitede maç notu açılınca tazelenir)
+  const STAT_ROWS = [['possessionPct', 'Topa sahip olma', 1], ['totalShots', 'Şut'], ['shotsOnTarget', 'İsabetli şut'], ['wonCorners', 'Korner'],
+    ['foulsCommitted', 'Faul'], ['yellowCards', 'Sarı kart'], ['redCards', 'Kırmızı kart'], ['offsides', 'Ofsayt'], ['saves', 'Kurtarış']];
+  function matchStats(s) {
+    const teams = (s.boxscore && s.boxscore.teams) || [];
+    const H = teams.find((t) => t.homeAway === 'home'); const A = teams.find((t) => t.homeAway === 'away');
+    const val = (t, n) => { const x = t && (t.statistics || []).find((y) => y.name === n); return x ? x.displayValue : null; };
+    const stats = [];
+    if (H && A) {
+      for (const [n, label, pct] of STAT_ROWS) {
+        const h = val(H, n); const a = val(A, n);
+        if (h == null || a == null || h === '' || a === '') continue;
+        stats.push([label, pct ? `%${Math.round(Number(h))}` : h, pct ? `%${Math.round(Number(a))}` : a]);
+      }
+      const pa = (t) => { const ok = Number(val(t, 'accuratePasses')); const all = Number(val(t, 'totalPasses')); return all > 0 ? `%${Math.round((ok / all) * 100)}` : null; };
+      if (pa(H) && pa(A)) stats.push(['Pas isabeti', pa(H), pa(A)]);
+    }
+    const any = stats.some(([, h, a]) => !/^%?0$/.test(h) || !/^%?0$/.test(a));
+    const homeId = H && H.team && String(H.team.id);
+    const events = [];
+    for (const k of s.keyEvents || []) {
+      const ty = (k.type && k.type.type) || '';
+      const ic = k.scoringPlay ? (/own/i.test(ty) ? 'kk' : /penalty/i.test(ty) ? 'pen' : 'gol') : /yellow-red|second-yellow/i.test(ty) ? 'sk' : /red/i.test(ty) ? 'kirmizi' : /yellow/i.test(ty) ? 'sari' : '';
+      if (!ic || /shootout/i.test(ty)) continue;
+      const p = (k.participants || [])[0];
+      events.push({ min: (k.clock && k.clock.displayValue) || '', t: ic, side: k.team && String(k.team.id) === homeId ? 'h' : 'a', p: (p && p.athlete && (p.athlete.shortName || p.athlete.displayName)) || '' });
+    }
+    return { stats: any ? stats : [], events };
+  }
   function parseSummary(m, s) {
+    const ms = matchStats(s);
+    if (ms.stats.length) m.stats = ms.stats;
+    if (ms.events.length) m.events = ms.events;
     const lines = [];
     const h2h = (s.seasonseries || []).find((x) => x.type === 'head-to-head') || null;
     const games = h2h && (h2h.events || []).filter((e) => e.status === 'post' || (e.statusType && e.statusType.completed)).sort((a, b) => Date.parse(b.date) - Date.parse(a.date)).slice(0, 5);
@@ -834,7 +876,29 @@
   function noteLines(m) {
     const d = details.get(m.id);
     const dup = d && d.st === 'ok' && d.lines.some(([k]) => k.endsWith('son 5'));
-    return dup ? m.note.filter((x) => !x.startsWith('Son 5 maç:')) : m.note;
+    let ls = m.note || [];
+    if (dup) ls = ls.filter((x) => !x.startsWith('Son 5 maç:'));
+    // Maç akışı gösteriliyorsa goller ve kırmızı kartlar ayrıca yazılmaz
+    if (m.events && m.events.length) ls = ls.filter((x) => !/^(Goller:|Kırmızı kart:)/.test(x));
+    return ls;
+  }
+  // Skor ayrıntısı: istatistik tablosu (ev | ölçüt | deplasman, oran çubuğuyla) ve gol/kart akışı
+  const EV_IC = { gol: '⚽', pen: '⚽', kk: '⚽', sari: '🟨', sk: '🟨🟥', kirmizi: '🟥' };
+  const EV_TX = { pen: ' (penaltı)', kk: ' (kendi kalesine)', sk: ' (ikinci sarı)' };
+  function statsHtml(m) {
+    if (m.kind !== 'versus') return '';
+    let h = '';
+    if (m.events && m.events.length) {
+      h += `<div class="evs"><div class="evs-h">Maç akışı</div>${m.events.map((e) => `<div class="ev ev-${e.side}"><span class="ev-m">${esc(e.min)}</span><span class="ev-i" aria-hidden="true">${EV_IC[e.t] || ''}</span><span>${esc(e.p || '?')}${EV_TX[e.t] || ''} <small>${esc(e.side === 'h' ? m.home.name : m.away.name)}</small></span></div>`).join('')}</div>`;
+    }
+    if (m.stats && m.stats.length) {
+      const num = (x) => Number(String(x).replace('%', '')) || 0;
+      h += `<table class="stx"><caption>İstatistik${m.status === 'live' ? ' (maç sürüyor)' : ''}</caption><thead><tr><th>${esc(m.home.name)}</th><th></th><th>${esc(m.away.name)}</th></tr></thead><tbody>${m.stats.map(([k, a, b]) => {
+        const x = num(a), y = num(b), t = x + y || 1;
+        return `<tr><td class="${x > y ? 'up' : ''}">${esc(a)}</td><td><span class="stx-k">${esc(k)}</span><span class="stx-b"><i style="width:${Math.round((x / t) * 100)}%"></i></span></td><td class="${y > x ? 'up' : ''}">${esc(b)}</td></tr>`;
+      }).join('')}</tbody></table>`;
+    }
+    return h;
   }
   function detailHtml(m) {
     const d = details.get(m.id); if (!d) return '';

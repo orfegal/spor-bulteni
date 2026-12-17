@@ -591,3 +591,22 @@ h3 .ico { font-size: 15px; }
 .lnk:hover { text-decoration: underline; }
 .lnk:focus-visible { outline: 2px solid var(--star); outline-offset: 2px; }
 @media (max-width: 600px) { .fbar { padding: 4px 10px; } .fl { gap: 8px; } .fl-l { width: 24px; font-size: 11.5px; } }
+/* Skor ayrıntısı: maç akışı ve istatistik */
+.evs { margin: 12px 0 4px; }
+.evs-h, .stx caption { text-align: left; font-size: 12.5px; font-weight: 600; color: var(--faint); margin-bottom: 6px; }
+.ev { display: flex; align-items: baseline; gap: 8px; padding: 3px 0; font-size: 14px; }
+.ev-a { flex-direction: row-reverse; text-align: right; }
+.ev-m { flex: none; width: 46px; color: var(--faint); font-variant-numeric: tabular-nums; }
+.ev-a .ev-m { text-align: right; }
+.ev-i { flex: none; }
+.ev small { color: var(--faint); font-size: 12px; }
+.stx { width: 100%; border-collapse: collapse; margin: 12px 0 4px; font-size: 14px; }
+.stx th { font-size: 12.5px; font-weight: 600; color: var(--text2); padding: 4px 0 8px; width: 28%; }
+.stx th:first-child, .stx td:first-child { text-align: left; }
+.stx th:last-child, .stx td:last-child { text-align: right; }
+.stx td { padding: 5px 0; border-top: 1px solid var(--line2); font-variant-numeric: tabular-nums; color: var(--text2); }
+.stx td.up { color: var(--text); font-weight: 700; }
+.stx td:nth-child(2) { text-align: center; padding: 5px 10px; }
+.stx-k { display: block; font-size: 12.5px; color: var(--muted); }
+.stx-b { display: block; height: 4px; margin-top: 4px; border-radius: 2px; background: var(--line); overflow: hidden; }
+.stx-b i { display: block; height: 100%; background: var(--star); border-radius: 2px; }
