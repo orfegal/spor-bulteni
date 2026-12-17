@@ -124,7 +124,7 @@
       <span class="s">${score}</span>
       <button class="follow" type="button" data-follow="${esc(m.id)}" aria-pressed="${fl}" aria-label="${fl ? 'Takibi bırak' : 'Maçı takip et'}" title="${fl ? 'Takibi bırak' : 'Takip et'}">${fl ? '★' : '☆'}</button>
       ${d ? `<span class="d">${esc(d)}</span>` : ''}
-      ${m.note && state.notes.has(m.id) ? `<div class="mnote">${noteLines(m).map((x) => `<p>${esc(x)}</p>`).join('')}${detailHtml(m)}</div>` : ''}
+      ${m.note && state.notes.has(m.id) ? `<div class="mnote">${noteBody(m, noteLines(m))}${detailHtml(m)}</div>` : ''}
     </div>`;
   }
 
@@ -212,12 +212,29 @@
         <div class="bz-teams"><span>${esc(m.home.name)} – ${esc(m.away.name)}</span>${sc}</div>
         <div class="meter" aria-hidden="true"><i data-w="${Math.round((b.score / max) * 100)}"></i></div>
         <div class="bz-cnt">${b.mentions} haber</div>
-        ${m.note ? `<div class="bz-note">${m.note.filter((x) => !/haberde geçti/.test(x)).map((x) => `<p>${esc(x)}</p>`).join('')}</div>` : ''}
+        ${m.note ? `<div class="bz-note">${noteBody(m, m.note.filter((x) => !/haberde geçti/.test(x)))}</div>` : ''}
       </article>`;
     }).join('')}</div>`;
   }
 
   // ================= Günün Yorumu (08:00) =================
+  // Takım karşılaştırma tablosu (sıra, puan, son 5 maç ya da sezon); daha iyi değer ▲ ile işaretlenir
+  const CMP_LINE = /^(Puan durumu|Son 5 maç|Sezon):/;
+  const formCell = (f) => `<span class="fm g">${esc(f.W)}G</span><span class="fm b">${esc(f.D)}B</span><span class="fm l">${esc(f.L)}M</span>`;
+  function cmpHtml(m) {
+    if (!m || !Array.isArray(m.cmp) || !m.cmp.length) return '';
+    const cell = (r, s) => `<td${r.best === s ? ' class="up"' : ''}>${r[s] && typeof r[s] === 'object' ? formCell(r[s]) : esc(r[s])}${r.best === s ? '<i aria-label="önde"> ▲</i>' : ''}</td>`;
+    const hasForm = m.cmp.some((r) => r.h && typeof r.h === 'object');
+    return `<table class="cmp"><thead><tr><th scope="col"></th><th scope="col">${esc(m.home.name)}</th><th scope="col">${esc(m.away.name)}</th></tr></thead>
+      <tbody>${m.cmp.map((r) => `<tr><th scope="row">${esc(r.k)}</th>${cell(r, 'h')}${cell(r, 'a')}</tr>`).join('')}</tbody></table>
+      <p class="cmp-key">▲ önde olan${hasForm ? ' · G galibiyet, B beraberlik, M mağlubiyet' : ''}</p>`;
+  }
+  // Not gövdesi: olay satırları, karşılaştırma tablosu, en sonda "Veriye göre" cümlesi
+  function noteBody(m, lines) {
+    const ls = m && m.cmp ? lines.filter((x) => !CMP_LINE.test(x)) : lines;
+    const p = (x) => `<p>${esc(x)}</p>`;
+    return `${ls.filter((x) => !x.startsWith('Veriye göre')).map(p).join('')}${cmpHtml(m)}${ls.filter((x) => x.startsWith('Veriye göre')).map(p).join('')}`;
+  }
   function dailyCard(it) {
     const m = allMatches().find((x) => x.id === it.id);
     let st = esc(when(it.start));
@@ -229,7 +246,7 @@
       <div class="bz-top"><span>${comp(it)}</span><span>${st}</span></div>
       <div class="yc-teams"><span>${esc(it.home.name)} – ${esc(it.away.name)}</span>
         <button class="follow" type="button" data-follow="${esc(it.id)}" aria-pressed="${fl}" aria-label="${fl ? 'Takibi bırak' : 'Maçı takip et'}">${fl ? '★' : '☆'}</button></div>
-      ${it.text.map((x) => `<p>${esc(x)}</p>`).join('')}
+      ${noteBody(m, it.text)}
     </article>`;
   }
   function dailyBlock(d) {

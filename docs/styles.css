@@ -423,6 +423,22 @@ h3 .ico { font-size: 15px; }
 @keyframes toastOut { to { opacity: 0; transform: translateY(8px); } }
 @media (max-width: 640px) { .toast { bottom: calc(86px + env(safe-area-inset-bottom)); } }
 .mnote b { color: var(--text); font-weight: 600; }
+.cmp { width: 100%; margin: 4px 0 2px; border-collapse: collapse; table-layout: fixed; font-size: 13.5px; font-variant-numeric: tabular-nums; }
+.cmp th, .cmp td { padding: 5px 6px; text-align: center; border-top: 1px solid var(--line); vertical-align: middle; overflow-wrap: anywhere; }
+.cmp thead th { border-top: 0; color: var(--text); font-weight: 600; font-size: 13px; line-height: 1.25; }
+.cmp thead th:first-child, .cmp tbody th { width: 27%; }
+.cmp tbody th { text-align: left; color: var(--muted); font-weight: 500; font-size: 12.5px; }
+.cmp td { color: var(--text2); }
+.cmp td.up { color: var(--text); font-weight: 700; }
+.cmp td.up i { color: var(--star); font-style: normal; font-size: 11px; }
+.cmp td:has(.fm) { white-space: nowrap; }
+.fm { display: inline-block; margin: 1px 1px; padding: 1px 4px; border-radius: 6px; font-size: 12px; font-weight: 600; line-height: 1.5; }
+.fm.g { background: rgba(46, 160, 90, .22); color: #4cc77c; }
+.fm.b { background: rgba(150, 150, 150, .2); color: var(--text2); }
+.fm.l { background: rgba(220, 70, 70, .2); color: #ef6b6b; }
+[data-theme="gunduz"] .fm.g { color: #1b7a42; } [data-theme="gunduz"] .fm.l { color: #b42f2f; }
+@media (max-width: 480px) { .fm { padding: 1px 3px; font-size: 11.5px; } .cmp th, .cmp td { padding: 5px 3px; } }
+.cmp-key { margin: 2px 0 6px !important; font-size: 11.5px !important; color: var(--muted) !important; }
 
 /* ---------------- Widget (widget.html, <iframe> ile gömülür) ---------------- */
 /* Zemin temanın rengidir (koyu temalı çerçeve açık sayfada saydam gösterilemez); kart çerçeveyi tümüyle doldurur.
