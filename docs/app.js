@@ -18,8 +18,10 @@
   }
 
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const url = (u) => (/^https?:\/\//i.test(u || '') ? u : null);
-  const ext = (href, text) => (url(href) ? `<a href="${esc(href)}" target="_blank" rel="noopener">${text}</a>` : text);
+  // Ziyaretçi başka siteye yönlendirilmez: kaynaklar sayfanın altındaki Kaynakça'da düz metin olarak listelenir.
+  const ICON = { football: '⚽', basketball: '🏀', tennis: '🎾', motorsport: '🏎️', other: '🥊' };
+  const comp = (m) => `<span class="ico" aria-hidden="true">${ICON[m.sport] || '🏅'}</span>${esc(m.competition)}`;
+  const cite = (n) => { if (state.cites && !state.cites.some((c) => c.title === n.title)) state.cites.push(n); };
   const f = (o) => new Intl.DateTimeFormat('tr-TR', { timeZone: TZ, ...o });
   const hm = f({ hour: '2-digit', minute: '2-digit' });
   const dayF = f({ year: 'numeric', month: '2-digit', day: '2-digit' });
@@ -50,7 +52,7 @@
   let prefs = loadPrefs();
   function savePrefs() { try { localStorage.setItem(KEY, JSON.stringify(prefs)); } catch { /* yoksay */ } }
 
-  const state = { data: null, page: 'ana', tab: {}, open: new Set(), timer: null, busy: false, prevScores: new Map(), changed: new Set(), teamQuery: '' };
+  const state = { data: null, page: 'ana', tab: {}, open: new Set(), timer: null, busy: false, prevScores: new Map(), changed: new Set(), teamQuery: '', notes: new Set(), cites: [] };
 
   // ================= Veri yardımcıları =================
   const allMatches = () => (state.data ? [...state.data.matches.live, ...state.data.matches.upcoming, ...state.data.matches.results] : []);
@@ -82,10 +84,11 @@
     const fl = isFollowed(m);
     return `<div class="row${isFav(m) ? ' fav' : ''}${m.status === 'live' ? ' is-live' : ''}" data-id="${esc(m.id)}">
       <span class="${cls}">${t}</span>
-      <span class="m">${ext(m.link, teams)}${cd}</span>
+      <span class="m">${m.note ? `<button class="mt" type="button" data-note="${esc(m.id)}" aria-expanded="${state.notes.has(m.id)}">${teams}</button>` : teams}${cd}</span>
       <span class="s">${score}</span>
       <button class="follow" type="button" data-follow="${esc(m.id)}" aria-pressed="${fl}" aria-label="${fl ? 'Takibi bırak' : 'Maçı takip et'}" title="${fl ? 'Takibi bırak' : 'Takip et'}">${fl ? '★' : '☆'}</button>
       ${d ? `<span class="d">${esc(d)}</span>` : ''}
+      ${m.note && state.notes.has(m.id) ? `<div class="mnote">${m.note.map((x) => `<p>${esc(x)}</p>`).join('')}</div>` : ''}
     </div>`;
   }
 
@@ -101,7 +104,7 @@
       const k = `${key}|${g.name}`;
       const shown = state.open.has(k) ? g.items : g.items.slice(0, PER_LEAGUE);
       const rest = g.items.length - shown.length;
-      return `<section><h3>${esc(g.name)}</h3>${shown.map((m) => row(m, opts)).join('')}${rest > 0 ? `<button class="more" type="button" data-open="${esc(k)}">+ ${rest} maç daha</button>` : ''}</section>`;
+      return `<section><h3>${comp(g.items[0])}</h3>${shown.map((m) => row(m, opts)).join('')}${rest > 0 ? `<button class="more" type="button" data-open="${esc(k)}">+ ${rest} maç daha</button>` : ''}</section>`;
     }).join('');
   }
 
@@ -129,13 +132,17 @@
   const byTab = (t) => (m) => t === 'all' || (t === 'fav' ? isFav(m) || isFollowed(m) : t === 'turkey' ? m.turkish
     : t.startsWith('c:') ? m.competition === t.slice(2) : m.sport === t);
   // Tüm haberler (öne çıkanlar + diğerleri) puana göre
-  const allNews = (d) => [...d.highlights, ...d.moreNews].sort((a, b) => (b.score || 0) - (a.score || 0));
+  // Sayfalarda yalnızca Türkçe haberler gösterilir; İngilizce kaynaklar gündem sayımında kullanılır ve Kaynakça'da anılır.
+  const allNews = (d) => [...d.highlights, ...d.moreNews].filter((n) => n.lang === 'tr').sort((a, b) => (b.score || 0) - (a.score || 0));
+  const TR_RE = /galatasaray|fenerbah|beşiktaş|trabzonspor|başakşehir|süper lig|milli takım|tff|türk futbol|kocaelispor|göztepe|samsunspor|kasımpaşa|alanyaspor|antalyaspor|konyaspor|kayserispor|rizespor|eyüpspor|gaziantep|gençlerbirliği|karagümrük|kasımpaşa/i;
+  const isTrNews = (n) => TR_RE.test(`${n.title} ${n.summary || ''}`);
 
   function newsList(items) {
+    items.forEach(cite);
     return `<ol class="news">${items.map((n) => `<li>
-      <h4>${ext(n.link, esc(n.title))}</h4>
+      <h4>${esc(n.title)}</h4>
       ${n.summary ? `<p>${esc(n.summary)}</p>` : ''}
-      <div class="src">${ext(n.link, esc(n.source))} · ${ago(n.published)}${n.lang !== 'tr' ? ' · İngilizce' : ''}</div>
+      <div class="src">${esc(n.source)} · ${ago(n.published)}</div>
     </li>`).join('')}</ol>`;
   }
 
@@ -154,7 +161,7 @@
     const big = today.filter((m) => m.kind === 'versus' && m.turkish && !isFav(m)).sort((a, b) => b.priority - a.priority || ts(a) - ts(b))[0];
     if (big) parts.push(`Türkiye'de öne çıkan: <b>${esc(big.home.name)} – ${esc(big.away.name)}</b>, ${esc(when(big.start))}.`);
     const res = d.matches.results.filter(vis).filter((m) => m.kind === 'versus' && m.turkish).sort((a, b) => b.priority - a.priority)[0];
-    if (res) parts.push(`Son sonuç: ${esc(res.competition)}'de <b>${esc(res.home.name)} ${esc(res.home.score)}–${esc(res.away.score)} ${esc(res.away.name)}</b>.`);
+    if (res) parts.push(`Son sonuç (${esc(res.competition)}): <b>${esc(res.home.name)} ${esc(res.home.score)}–${esc(res.away.score)} ${esc(res.away.name)}</b>.`);
     return parts.join(' ');
   }
 
@@ -164,16 +171,17 @@
     const list = (d.buzz || []).map((b) => ({ ...b, m: byId.get(b.id) })).filter((b) => b.m && filter(b.m)).slice(0, n);
     if (!list.length) return '';
     const max = Math.max(1, ...list.map((b) => b.score));
+    list.forEach((b) => b.refs.forEach(cite));
     return `<div class="buzz">${list.map((b) => {
       const m = b.m;
       const st = m.status === 'live' ? `<span class="live">CANLI ${esc(m.statusText || '')}</span>` : m.status === 'post' ? `Bitti · ${esc(when(m.start))}` : esc(when(m.start));
       const sc = m.status !== 'pre' && m.home.score != null ? `<span class="s">${esc(m.home.score)} – ${esc(m.away.score)}</span>` : '';
       return `<article class="bz" data-id="${esc(m.id)}">
-        <div class="bz-top"><span>${esc(m.competition)}</span><span>${st}</span></div>
+        <div class="bz-top"><span>${comp(m)}</span><span>${st}</span></div>
         <div class="bz-teams"><span>${esc(m.home.name)} – ${esc(m.away.name)}</span>${sc}</div>
         <div class="meter" aria-hidden="true"><i data-w="${Math.round((b.score / max) * 100)}"></i></div>
         <div class="bz-cnt">${b.mentions} haberde geçiyor${b.both ? ` · ${b.both} haber doğrudan bu maçla ilgili` : ''}</div>
-        <ul class="bz-refs">${b.refs.map((r) => `<li>${ext(r.link, esc(r.title))} <span>${esc(r.source)} · ${ago(r.published)}</span></li>`).join('')}</ul>
+        ${m.note ? `<div class="bz-note"><b>Maç notu</b>${m.note.filter((x) => !/haberde anıldı/.test(x)).map((x) => `<p>${esc(x)}</p>`).join('')}</div>` : ''}
       </article>`;
     }).join('')}</div>`;
   }
@@ -200,7 +208,7 @@
       h += `<div><h2>Takip ettiklerin <a href="#tercihler">Düzenle</a></h2>${mine.length ? mine.slice(0, 8).map((m) => row(m, { detail: true, countdownOn: true })).join('')
         : '<p class="hint">Henüz favori takım veya takip ettiğin maç yok. <a href="#tercihler">Tercihlerim</a> sayfasından takımlarını seç ya da maç listesinde ☆ işaretine dokun.</p>'}</div>`;
       const bz = buzzCards(d, isFoot, 5);
-      if (bz) h += `<div><h2>Gündemdeki Maçlar</h2>${sub('Son 24 saatte haberlerde en çok anılan futbol maçları.')}${bz}</div>`;
+      if (bz) h += `<div><h2>Gündemdeki Maçlar</h2>${sub('Son 24 saatte haberlerde en çok anılan futbol maçları; her biri için verilere dayalı Türkçe maç notu.')}${bz}</div>`;
       if (next.length) h += `<div><h2>Sıradaki maçlar <a href="#maclar">Tümü</a></h2>${next.map((m) => row(m, { countdownOn: true })).join('')}</div>`;
       if (top.length) h += `<div><h2>Öne çıkanlar <a href="#haberler">Tümü</a></h2>${newsList(top)}</div>`;
       if (others.length) h += `<a class="teaser" href="#diger"><span><b>Diğer Sporlar</b>Basketbol, tenis ve diğer branşlarda bugün ${others.length} karşılaşma${otherLive ? `, ${otherLive} canlı` : ''}</span><i aria-hidden="true">→</i></a>`;
@@ -210,23 +218,24 @@
       const list = [...d.matches.live, ...d.matches.upcoming].filter(isFoot);
       const t = tabs('maclar', leagueKeys(list));
       const items = list.filter(byTab(state.tab.maclar));
-      return `<div><h1>Bugünün Maçları</h1><p class="muted intro">Canlı ve yaklaşan futbol maçları. ☆ ile maçı takip et.</p>${t}</div>
+      return `<div><h1>Bugünün Maçları</h1><p class="muted intro">Canlı ve yaklaşan futbol maçları. Maça dokun, Türkçe maç notu açılsın; ☆ ile takip et.</p>${t}</div>
         <div>${items.length ? grouped(items, 'today', {}) : '<p class="hint">Bu seçimde canlı veya yaklaşan maç yok.</p>'}</div>`;
     },
     sonuclar(d) {
       const list = d.matches.results.filter(isFoot);
       const t = tabs('sonuclar', leagueKeys(list));
       const items = list.filter(byTab(state.tab.sonuclar));
-      return `<div><h1>Sonuçlar</h1><p class="muted intro">Dün öğleden bu yana tamamlanan futbol maçları ve golcüler.</p>${t}</div>
+      return `<div><h1>Sonuçlar</h1><p class="muted intro">Dün öğleden bu yana tamamlanan futbol maçları ve golcüler. Maça dokun, maç notu açılsın.</p>${t}</div>
         <div>${items.length ? grouped(items, 'res', { detail: true }) : '<p class="hint">Bu seçimde tamamlanan maç yok.</p>'}</div>`;
     },
     haberler(d) {
       const t = tabs('haberler', [['all', 'Tümü'], ['tr', 'Türkiye'], ['en', 'Dünya']]);
-      const items = allNews(d).filter(isFoot).filter((n) => state.tab.haberler === 'all' || n.lang === state.tab.haberler);
+      const tb = state.tab.haberler;
+      const items = allNews(d).filter(isFoot).filter((n) => tb === 'all' || (tb === 'tr' ? isTrNews(n) : !isTrNews(n)));
       const top = items.slice(0, 8); const more = items.slice(8);
       return `<div><h1>Futbol Haberleri</h1><p class="muted intro">Son 24 saatin doğrulanmış gelişmeleri; dedikodu ve söylenti içerikleri alınmaz.</p>${t}</div>
         <div><h2>Öne çıkanlar</h2>${top.length ? newsList(top) : '<p class="hint">Bu seçimde haber yok.</p>'}</div>
-        ${more.length ? `<div><h2>Diğer başlıklar</h2><ul class="heads">${more.map((n) => `<li>${ext(n.link, esc(n.title))}<span>${esc(n.source)} · ${ago(n.published)}</span></li>`).join('')}</ul></div>` : ''}`;
+        ${more.length ? `<div><h2>Diğer başlıklar</h2><ul class="heads">${more.map((n) => { cite(n); return `<li>${esc(n.title)}<span>${esc(n.source)} · ${ago(n.published)}</span></li>`; }).join('')}</ul></div>` : ''}`;
     },
     diger(d) {
       const vis = (m) => !isFoot(m) && sportOn(m.sport);
@@ -287,7 +296,8 @@
     moveInd();
     const view = $('view');
     if (!state.data && state.page !== 'tercihler') { view.innerHTML = '<p class="muted">Yükleniyor…</p>'; return; }
-    view.innerHTML = PAGE[state.page](state.data);
+    state.cites = [];
+    view.innerHTML = PAGE[state.page](state.data) + (state.data ? kaynakca(state.data) : '');
     if (focus) {
       view.classList.remove('enter'); void view.offsetWidth; view.classList.add('enter');
       clearTimeout(state.enterT); state.enterT = setTimeout(() => view.classList.remove('enter'), 1400);
@@ -303,6 +313,18 @@
       $('source-status').textContent = bad.length ? `Ulaşılamayan kaynaklar: ${bad.map((s) => s.name).join(', ')}.` : `${state.data.sources.length} veri kaynağının tamamından veri alındı.`;
     }
   }
+  // Sayfanın en altındaki kaynakça: veri sağlayıcılar ve bu sayfada dayanılan haber başlıkları (bağlantısız)
+  function kaynakca(d) {
+    const okN = d.sources.filter((x) => x.ok).length;
+    const list = (state.cites || []).slice(0, 30);
+    return `<section class="kaynakca" aria-labelledby="kk-h"><h2 id="kk-h">Kaynakça</h2>
+      <p>Skor, fikstür, gol, puan durumu ve form: <b>ESPN</b>. EuroLeague ve EuroCup: <b>EuroLeague resmî verisi</b>. Haberler: <b>Anadolu Ajansı</b>, <b>TRT Haber</b>; dünya gündemi sayımı: <b>BBC Sport</b> (İngilizce).
+      ${okN}/${d.sources.length} veri kaynağından veri alındı · ${esc(hm.format(new Date(d.generatedAt)))} (TSİ).</p>
+      <p>Maç notları bu verilerden otomatik derlenir. "Veriye göre" cümleleri yalnızca puan ortalaması ve son 5 maç sonuçlarının karşılaştırmasıdır; kesin sonuç ya da tavsiye değildir.</p>
+      ${list.length ? `<h3>Bu sayfada dayanılan haberler</h3><ol class="cites">${list.map((n) => `<li>${esc(n.source)}${(n.lang ? n.lang !== 'tr' : /BBC/i.test(n.source)) ? ' (İngilizce)' : ''}, “${esc(n.title)}”, ${ago(n.published)}.</li>`).join('')}</ol>` : ''}
+    </section>`;
+  }
+
   // Menüde aktif sayfanın altındaki kayan çizgi
   function moveInd() {
     const ind = $('nav-ind'); const a = document.querySelector('#nav a[aria-current="page"]');
@@ -327,7 +349,7 @@
       ...d.matches.results.filter(isFoot).sort((a, b) => rank(b) - rank(a))]
       .filter((m) => m.kind === 'versus' && m.home.score != null).slice(0, 16);
     if (!pick.length) { el.textContent = ''; return; }
-    const item = (m) => `<span>${m.status === 'live' ? `<span class="tl">${esc(m.statusText || 'CANLI')}</span> ` : `<span class="tc">${esc(m.competition)}</span>`}${esc(m.home.name)} <b>${esc(m.home.score)} – ${esc(m.away.score)}</b> ${esc(m.away.name)}</span>`;
+    const item = (m) => `<span>${m.status === 'live' ? `<span class="tl">${esc(m.statusText || 'CANLI')}</span> ` : `<span class="tc">${ICON[m.sport] || ''} ${esc(m.competition)}</span>`}${esc(m.home.name)} <b>${esc(m.home.score)} – ${esc(m.away.score)}</b> ${esc(m.away.name)}</span>`;
     const one = pick.map(item).join('');
     el.innerHTML = `<div class="ticker-track"><span class="ticker-set">${one}</span><span class="ticker-set" aria-hidden="true">${one}</span></div>`;
     el.firstChild.style.setProperty('--dur', `${Math.max(30, pick.length * 6)}s`);
@@ -383,6 +405,8 @@
   document.addEventListener('click', (e) => {
     const t = e.target.closest('[data-tab]');
     if (t) { const [p, k] = t.dataset.tab.split(':'); state.tab[p] = k; render(false); return; }
+    const nt = e.target.closest('[data-note]');
+    if (nt) { const id = nt.dataset.note; if (state.notes.has(id)) state.notes.delete(id); else state.notes.add(id); render(false); return; }
     const o = e.target.closest('[data-open]');
     if (o) { state.open.add(o.dataset.open); render(false); return; }
     const fb = e.target.closest('[data-follow]');

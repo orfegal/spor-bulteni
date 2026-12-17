@@ -5,9 +5,9 @@ Saldırı yüzeyi bu yüzden çok küçüktür. Alınan önlemler:
 
 | Risk | Önlem |
 |---|---|
-| Betik enjeksiyonu (XSS) | Haber ve skor metinleri HTML'e yazılmadan önce kaçışlanır; bağlantılar yalnızca `http(s)` ise eklenir. Sıkı içerik güvenlik politikası (CSP) yalnızca sitenin kendi betik ve stil dosyalarına izin verir; satır içi betik/stil, harici betik, `eval`, eklenti ve form gönderimi engellenir. |
+| Betik enjeksiyonu (XSS) | Haber ve skor metinleri HTML'e yazılmadan önce kaçışlanır; sayfada dış bağlantı yoktur (kaynaklar Kaynakça'da düz metin). Sıkı içerik güvenlik politikası (CSP) yalnızca sitenin kendi betik ve stil dosyalarına izin verir; satır içi betik/stil, harici betik, `eval`, eklenti ve form gönderimi engellenir. |
 | Tıklama tuzağı (clickjacking) | Site başka bir sayfanın içine gömülürse içerik gösterilmez. |
-| Bağlantı üzerinden sekme ele geçirme | Dış bağlantılar `rel="noopener"` ile açılır; yönlendiren bilgisi sınırlıdır (`strict-origin-when-cross-origin`). |
+| Bağlantı üzerinden sekme ele geçirme / kimlik avı | Sayfada başka siteye giden bağlantı bulunmaz; yönlendiren bilgisi sınırlıdır (`strict-origin-when-cross-origin`). |
 | Gizli bilgi sızıntısı | Kodda veya sitede API anahtarı yoktur. İsteğe bağlı TheSportsDB anahtarı yalnızca sunucu ortam değişkeninde tutulur. |
 | Ziyaretçi verisi | Tercihler yalnızca ziyaretçinin kendi tarayıcısında (`localStorage`) tutulur; hiçbir yere gönderilmez. Çerez ve izleme kodu yoktur. |
 | Şifrelenmemiş bağlantı | GitHub Pages HTTPS'i zorunlu kılar; CSP `upgrade-insecure-requests` içerir. |

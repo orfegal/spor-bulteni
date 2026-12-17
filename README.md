@@ -1,7 +1,7 @@
 # Günlük Spor Bülteni (MVP)
 
 Türkiye'de ve dünyada ilgi gören karşılaşmaları ve spor haberlerini tek sayfada toplayan hafif bir web uygulaması.
-Bütün veriler gerçek kaynaklardan alınır; her kart ve her haber kendi kaynağına bağlantı verir.
+Bütün veriler gerçek kaynaklardan alınır. Ziyaretçi başka bir siteye yönlendirilmez: kaynaklar her sayfanın altındaki **Kaynakça** bölümünde düz metin olarak (kaynak adı, başlık, saat) listelenir.
 
 ## Çalıştırma
 
@@ -65,8 +65,17 @@ Dedikodu / söylenti içerikleri (ör. "gossip", "dedikodu") haber akışına al
 Tercihler yalnızca ziyaretçinin tarayıcısında (`localStorage`) saklanır; sunucuya gönderilmez.
 
 **Gündemdeki Maçlar:** Bir maçın son 24 saatteki haberlerde (AA, TRT, BBC) kaç kez anıldığı sayılır; iki takımın birlikte
-geçtiği haber maçla doğrudan ilgili kabul edilir ve 3 kat ağırlık alır. Kartta haber sayısı ve ilk 3 haberin bağlantısı gösterilir.
+geçtiği haber maçla doğrudan ilgili kabul edilir ve 3 kat ağırlık alır. Kartta haber sayısı ve Türkçe **maç notu** gösterilir; sayımda kullanılan haber başlıkları Kaynakça'ya yazılır.
 Bu bir anket veya tahmin değil, gerçek haber sayımıdır.
+
+**Maç notları:** Her maç için kaynak verilerinden Türkçe kısa not üretilir (`lib/notes.js`): başlama saati ve stat, puan durumu (sıra/puan),
+son 5 maç (G/B/M), biten maçta sonuç, golcüler ve kırmızı kartlar. "Veriye göre" cümlesi yalnızca maç başı puan ortalaması ve son 5 maç
+puanının karşılaştırmasıdır; haber metni çevrilmez, yorum uydurulmaz. Maç listelerinde maç adına dokununca not açılır.
+Puan durumu ESPN'in `standings` uç noktasından gelir (30 dk önbellek).
+
+**Görünüm:** Lig adları ülkesiyle birlikte Türkçe yazılır (ör. "İngiltere Premier Lig", "İtalya Serie A") ve branş ikonuyla
+(⚽ 🏀 🎾 🏎️ 🥊) gösterilir. Takımlar kısaltma yerine tam adlarıyla yazılır (ör. "Crystal Palace"). Sayfalarda yalnızca Türkçe haberler
+yer alır; İngilizce kaynaklar (BBC Sport) yalnızca gündem sayımında kullanılır ve Kaynakça'da anılır.
 
 **Tasarım:** "gece maçı" teması: koyu çim yeşili zemin, tebeşir beyazı saha çizgileri, canlı için kırmızı, takip için sarı vurgu.
 Başlıklarda skor tabelası havasında dar yazı tipi Barlow Condensed kullanılır. Yazı tipi siteyle birlikte sunulur
