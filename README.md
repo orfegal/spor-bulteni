@@ -76,7 +76,7 @@ Puan durumu ESPN'in `standings` uç noktasından gelir (30 dk önbellek).
 
 **Günün Özeti (ana sayfa):** Üç kısa liste: 🔔 Bildirimlerim (favori ve ☆ maçlardan bugün gelen başlama/gol/bitiş uyarıları;
 yalnızca bu tarayıcıda, `localStorage`'da, yalnızca bugünün kayıtları), 🇹🇷 Bugün TR maçları (Türk takımlarının bugünkü maçları, futbol önce)
-ve ✓ Sonuçlarım (favori ve ☆ maçların son 36 saatteki sonuçları). Widget'ta sayaçlar kalır.
+ve ✓ Sonuçlarım (favori ve ☆ maçların son 36 saatteki sonuçları).
 
 **Gün seçimi:** Maçlar sayfasında ve Ana › Sıradaki'de gün düğmeleri var (Bugün, Yarın, Cmt 19 Ara … ve Maçlar'da "Tüm günler").
 Futbol maçları bugün dahil 7 gün ileriye kadar alınır (`matches.later`); ESPN tarih aralığı kabul etmediği için lig başına ay sorgusu
@@ -122,8 +122,6 @@ bildirimini desteklemez; orada uyarı yalnızca ekranda çıkar.
 
 **Haber metinleri:** Telif nedeniyle haber özetleri yayımlanmaz; yalnızca başlık, kaynak adı ve saat gösterilir.
 Özetler yalnızca derleme sırasında maç eşleştirme ve puanlamada kullanılır, `data.json`'a yazılmaz.
-
-**Widget:** `widget.html`, sitenin saat ve günün özeti kartını başka bir web sayfasına `<iframe>` ile eklemeye yarar (Mac, Windows ve telefonda her tarayıcıda çalışır). Kod Tercihlerim > Widget bölümünden kopyalanır. Parametreler: `?tema=altin|gece|lacivert|derbi|gunduz`, `&maclar=1` (sıradaki 3 maç, önce favoriler). Veri sitedeki gibi kendiliğinden yenilenir. Kart çerçevenin yüksekliğini doldurur; önerilen yükseklik 260 px, maçlarla 430 px.
 
 **Dil:** Arayüzde açıklama cümlesi yoktur; başlıklar ve maç notları kısadır (ör. "Son 5 maç: A 2G 2B 1M", "Veriye göre: denk maç."). Haber özetleri yalnızca Gündem sayfasında gösterilir. Gündem ve haberler tek kategoridedir.
 

@@ -56,11 +56,6 @@ const server = http.createServer(async (req, res) => {
     }
     if (url.pathname === '/api/health') return send(req, res, 200, JSON.stringify({ ok: true, time: new Date().toISOString() }), { 'Content-Type': 'application/json' });
 
-    // Gömülebilir widget: index.html'in widget kipi (yalnızca bu sayfa başka sitelerde çerçevelenebilir)
-    if (url.pathname === '/widget.html') {
-      const html = fs.readFileSync(path.join(PUBLIC, 'index.html'), 'utf8').replace('<html lang="tr"', '<html lang="tr" data-mode="widget"');
-      return send(req, res, 200, html, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache', 'Content-Security-Policy': SECURITY_HEADERS['Content-Security-Policy'].replace("frame-ancestors 'none'", 'frame-ancestors *') });
-    }
     const rel = url.pathname === '/' ? 'index.html' : decodeURIComponent(url.pathname).replace(/^\/+/, '');
     const file = path.normalize(path.join(PUBLIC, rel));
     if (!file.startsWith(PUBLIC + path.sep)) return send(req, res, 403, 'Forbidden', { 'Content-Type': 'text/plain' });

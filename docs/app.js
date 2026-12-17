@@ -11,14 +11,10 @@
   const KEY = 'spor-bulteni-tercihler-v1';
   const $ = (id) => document.getElementById(id);
 
-  // Widget (widget.html): saat ve günün özeti kartı; başka sitelere <iframe> ile eklenebilir.
-  const WIDGET = document.documentElement.dataset.mode === 'widget';
-  const QS = new URLSearchParams(location.search);
-  // Tek dosyalık anlık görüntüde widget kodu yayındaki siteyi gösterir (data-site)
+  // Tek dosyalık anlık görüntüde (data-site) canlı skor, bildirim ve maç ayrıntısı kapalıdır
   const SITE = document.documentElement.dataset.site || '';
   // Tıklama tuzağına (clickjacking) karşı: ana site başka bir sayfanın içine gömülürse içerik gösterilmez.
-  // Tek istisna widget'tır: içinde form, hesap ya da ayar yoktur.
-  if (!WIDGET && document.documentElement.dataset.src && window.top !== window.self) {
+  if (document.documentElement.dataset.src && window.top !== window.self) {
     document.body.textContent = 'Bu sayfa yalnızca kendi adresinde açılabilir.';
     return;
   }
@@ -85,15 +81,15 @@
     ['gunduz', 'Gündüz', 'Açık renk', '#f3f5f2'],
   ];
   function applyTheme() {
-    // Widget'ta ?tema=gece gibi bir parametre önceliklidir; yoksa ziyaretçinin seçimi, o da yoksa Altın Gece
-    const want = WIDGET && THEMES.some((x) => x[0] === QS.get('tema')) ? QS.get('tema') : prefs.themeSel;
+    // Ziyaretçinin seçimi, yoksa Altın Gece
+    const want = prefs.themeSel;
     const t = THEMES.find((x) => x[0] === want) || THEMES[0];
     document.documentElement.setAttribute('data-theme', t[0]);
     const mc = document.querySelector('meta[name="theme-color"]'); if (mc) mc.setAttribute('content', t[3]);
   }
   applyTheme();
 
-  const state = { data: null, page: 'ana', tab: {}, open: new Set(), timer: null, busy: false, prevScores: new Map(), changed: new Set(), teamQuery: '', notes: new Set(), wMatches: true, acc: new Set() };
+  const state = { data: null, page: 'ana', tab: {}, open: new Set(), timer: null, busy: false, prevScores: new Map(), changed: new Set(), teamQuery: '', notes: new Set(), acc: new Set() };
 
   // ================= Veri yardımcıları =================
   const allMatches = () => (state.data ? [...state.data.matches.live, ...state.data.matches.upcoming, ...state.data.matches.results, ...(state.data.matches.later || [])] : []);
@@ -207,23 +203,6 @@
     </li>`).join('')}</ol>`;
   }
 
-  // Bugünün özeti: tamamen veriden üretilen birkaç cümle (yorum veya tahmin içermez).
-  function summary(d) {
-    const vis = isFoot;
-    const today = [...d.matches.live, ...d.matches.upcoming].filter(vis).filter((m) => m.status !== 'postponed' && m.status !== 'canceled');
-    const todayOnly = today.filter((m) => dayF.format(new Date(m.start)) === dayF.format(Date.now()));
-    const parts = [];
-    const liveN = d.matches.live.filter(vis).length;
-    if (!todayOnly.length && !liveN) parts.push('Bugün maç yok.');
-    const fav = today.filter(isFav).sort((a, b) => ts(a) - ts(b))[0];
-    if (fav) parts.push(`Takımın: <b>${esc(fav.home.name)} – ${esc(fav.away.name)}</b>, ${esc(when(fav.start))}.`);
-    const big = today.filter((m) => m.kind === 'versus' && m.turkish && !isFav(m)).sort((a, b) => b.priority - a.priority || ts(a) - ts(b))[0];
-    if (big) parts.push(`Öne çıkan: <b>${esc(big.home.name)} – ${esc(big.away.name)}</b>, ${esc(when(big.start))}.`);
-    const res = d.matches.results.filter(vis).filter((m) => m.kind === 'versus' && m.turkish).sort((a, b) => b.priority - a.priority)[0];
-    if (res) parts.push(`Son sonuç: <b>${esc(res.home.name)} ${esc(res.home.score)}–${esc(res.away.score)} ${esc(res.away.name)}</b>.`);
-    return parts.join(' ');
-  }
-
   // ================= Sayfalar =================
   function buzzCards(d, filter, n) {
     const byId = new Map(allMatches().map((m) => [m.id, m]));
@@ -318,17 +297,9 @@
     </div>`);
   }
 
-  // Günün özeti kartı (ana sayfa ve widget)
-  const CLOCK = '<time class="dclock" title="Türkiye saati"><span class="dc-hm">--<span class="col">:</span>--</span><span class="sec dc-s">:--</span></time>';
-  function hero(d, live, mini = false) {
-    if (mini) return `<section class="hero"><div class="pitch" aria-hidden="true"></div><h1>Günün Özeti</h1>${ozet(d)}</section>`;
-    const todayCount = [...d.matches.live, ...d.matches.upcoming].filter(isFoot).length;
-    const stat = (n, l, c = '') => `<div class="stat${c}"><b data-n="${n}">${n}</b><span>${l}</span></div>`;
-    return `<section class="hero"><div class="pitch" aria-hidden="true"></div>
-        ${WIDGET ? `<div class="w-top"><span class="w-brand">Spor Bülteni</span>${CLOCK}</div>` : ''}
-        <h1>Günün Özeti</h1><p class="lead">${summary(d)}</p>
-        <div class="stats">${live.length ? stat(live.length, 'Canlı', ' live') : ''}${stat(todayCount, 'Maç')}${stat(d.matches.results.filter(isFoot).length, 'Sonuç')}${stat(allNews(d).filter(isFoot).length, 'Haber')}</div>
-      </section>`;
+  // Günün özeti kartı (ana sayfa)
+  function hero(d) {
+    return `<section class="hero"><div class="pitch" aria-hidden="true"></div><h1>Günün Özeti</h1>${ozet(d)}</section>`;
   }
 
   // Ana sayfa mini özeti: favori bildirimleri, bugünün TR maçları, seçilen maçların sonuçları
@@ -352,25 +323,7 @@
     </div>`;
   }
 
-  // Widget kodu: ziyaretçinin seçili teması ve isteğe bağlı sıradaki maçlar
-  function widgetUrl() {
-    const u = new URL('widget.html', SITE || location.href); u.hash = '';
-    u.search = new URLSearchParams({ tema: prefs.themeSel || THEMES[0][0], ...(state.wMatches ? { maclar: '1' } : {}) }).toString();
-    return u.href;
-  }
-  const widgetCode = () => `<iframe src="${widgetUrl()}" title="Spor Bülteni" width="100%" height="${state.wMatches ? 430 : 260}" style="border:0;border-radius:18px;max-width:520px" loading="lazy"></iframe>`;
-
   const PAGE = {
-    // Widget görünümü: saat, özet ve (?maclar=1 ile) sıradaki 3 maç, önce favoriler
-    widget(d) {
-      const live = d.matches.live.filter(isFoot).sort((a, b) => rank(b) - rank(a));
-      const pool = [...live, ...d.matches.upcoming.filter((m) => isFoot(m) && m.status === 'pre' && ts(m) > Date.now())];
-      const fav = (m) => isFav(m) || isFollowed(m);
-      const next = pool.sort((a, b) => fav(b) - fav(a) || (b.status === 'live') - (a.status === 'live') || ts(a) - ts(b)).slice(0, 3);
-      return `${hero(d, live)}
-        ${QS.get('maclar') === '1' && next.length ? `<div class="w-next">${next.map((m) => row(m, { countdownOn: true })).join('')}</div>` : ''}
-        <p class="w-foot"><a href="./" target="_blank" rel="noopener">Siteyi aç ↗</a><span>Güncelleme ${esc(hm.format(new Date(d.generatedAt)))}</span></p>`;
-    },
     ana(d) {
       const all = allMatches();
       const live = d.matches.live.filter(isFoot).sort((a, b) => rank(b) - rank(a));
@@ -382,8 +335,8 @@
       const others = [...d.matches.live, ...d.matches.upcoming].filter((m) => !isFoot(m) && sportOn(m.sport));
       const otherLive = others.filter((m) => m.status === 'live').length;
 
-      let h = hero(d, live, true);
-      if (LIVE_OK && !WIDGET && !prefs.notify) h += '<div class="notibar"><span>🔔 Gol olunca bildirim al</span><button class="btn" type="button" data-bell>Aç</button></div>';
+      let h = hero(d);
+      if (LIVE_OK && !prefs.notify) h += '<div class="notibar"><span>🔔 Gol olunca bildirim al</span><button class="btn" type="button" data-bell>Aç</button></div>';
       h += dailyBlock(d);
       if (live.length) h += `<div><h2><span class="ldot" aria-hidden="true"></span>Canlı <a href="#canli">Tümü</a></h2>${live.slice(0, 8).map((m) => row(m)).join('')}</div>`;
       h += `<div><h2>Favorilerim <a href="#tercihler">Düzenle</a></h2>${mine.length ? mine.slice(0, 8).map((m) => row(m, { detail: true, countdownOn: true })).join('')
@@ -472,13 +425,7 @@
           ${card('↺', 'Sıfırla', `<p>${nTxt}.</p><div class="pref-btns">
             <button class="btn" type="button" data-reset="follow">☆ maçları temizle</button>
             <button class="btn" type="button" data-reset="all">Hepsini sıfırla</button></div>`)}
-        </div>
-        <section class="pref" id="widget"><h2><span class="pi" aria-hidden="true">🧩</span>Widget</h2><p>Kodu kendi sitene yapıştır. Tema, Görünüm'deki seçimdir.</p>
-          <label class="sw"><span>Sıradaki maçlar</span><input type="checkbox" data-wopt="maclar" ${state.wMatches ? 'checked' : ''}></label>
-          ${SITE ? '' : `<div class="w-prev"><iframe src="${esc(widgetUrl())}" title="Widget önizleme" height="${state.wMatches ? 430 : 260}" loading="lazy"></iframe></div>`}
-          <textarea class="w-code" id="w-code" readonly rows="3" aria-label="Widget kodu">${esc(widgetCode())}</textarea>
-          <div class="pref-btns"><button class="btn" type="button" data-copy="w-code">Kodu kopyala</button>
-          <a class="btn" href="${esc(widgetUrl())}" target="_blank" rel="noopener">Ayrı pencerede aç ↗</a></div></section>`;
+        </div>`;
     },
   };
 
@@ -518,14 +465,12 @@
     moveInd();
     const ln = $('live-n'); if (ln) { const n = state.data ? state.data.matches.live.filter((m) => isFoot(m) || sportOn(m.sport)).length : 0; ln.textContent = n ? String(n) : ''; ln.hidden = !n; }
     const view = $('view');
-    document.body.classList.toggle('wmode', WIDGET);
     if (!state.data && state.page !== 'tercihler') { view.innerHTML = '<p class="muted">Yükleniyor…</p>'; return; }
     view.innerHTML = PAGE[state.page](state.data);
     if (focus) {
       view.classList.remove('enter'); void view.offsetWidth; view.classList.add('enter');
       clearTimeout(state.enterT); state.enterT = setTimeout(() => view.classList.remove('enter'), 1400);
       view.querySelectorAll('.row, .bz, .news li').forEach((el, i) => el.style.setProperty('--i', String(Math.min(i, 14))));
-      countUp(view);
     }
     view.querySelectorAll('.meter i[data-w]').forEach((el) => el.style.setProperty('--w', `${Math.min(100, Math.max(0, Number(el.dataset.w) || 0))}%`));
     // Skoru değişen maçları kısa süre vurgula
@@ -542,16 +487,6 @@
     if (!ind || !a) return;
     ind.style.setProperty('width', `${a.offsetWidth - 16}px`);
     ind.style.setProperty('transform', `translateX(${a.offsetLeft + 8}px)`);
-  }
-  // Tabela sayaçları: 0'dan hedef sayıya
-  const reduce = window.matchMedia('(prefers-reduced-motion: reduce)');
-  function countUp(root) {
-    if (reduce.matches) return;
-    root.querySelectorAll('[data-n]').forEach((el) => {
-      const n = Number(el.dataset.n) || 0; const t0 = performance.now(); const dur = 900;
-      const step = (t) => { const k = Math.min(1, (t - t0) / dur); el.textContent = String(Math.round(n * (1 - (1 - k) ** 3))); if (k < 1) requestAnimationFrame(step); };
-      el.textContent = '0'; requestAnimationFrame(step);
-    });
   }
   // Üstteki kayan skor şeridi: canlı ve biten futbol maçları
   function ticker(d) {
@@ -570,7 +505,7 @@
 
   function route() {
     const p = location.hash.slice(1);
-    state.page = WIDGET ? 'widget' : PAGES.includes(p) ? p : 'ana';
+    state.page = PAGES.includes(p) ? p : 'ana';
     render(true);
   }
 
@@ -761,14 +696,14 @@
   }
 
   // ================= Bildirim (gol, başlama, bitiş) =================
-  // Sunucu yoktur: bildirim, site (ya da widget) bir sekmede açıkken gelir; sekme arka planda olsa da çalışır.
+  // Sunucu yoktur: bildirim, site bir sekmede açıkken gelir; sekme arka planda olsa da çalışır.
   // Android Chrome sayfa içinden bildirim açamaz; bu yüzden yalnızca bildirim gösteren, önbellek tutmayan
   // küçük bir hizmet çalışanı (sw.js) kullanılır. Ekranda her zaman kısa bir uyarı da çıkar.
   const HAS_N = typeof Notification === 'function';
   const canNotify = () => HAS_N && Notification.permission === 'granted';
   let swReg = null;
   async function swReady() {
-    if (swReg || SITE || WIDGET || !('serviceWorker' in navigator)) return swReg;
+    if (swReg || SITE || !('serviceWorker' in navigator)) return swReg;
     try { swReg = await navigator.serviceWorker.register('sw.js'); await navigator.serviceWorker.ready; } catch { swReg = null; }
     return swReg;
   }
@@ -922,7 +857,6 @@
     }
   });
   document.addEventListener('change', (e) => {
-    if (e.target.dataset && e.target.dataset.wopt) { state.wMatches = e.target.checked; render(false); return; }
     const p = e.target.dataset && e.target.dataset.pref; if (!p) return;
     if (p === 'notify') {
       if (e.target.checked) enableNotify(); else { prefs.notify = false; savePrefs(); render(false); }
