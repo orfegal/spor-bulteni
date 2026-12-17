@@ -18,10 +18,9 @@
   }
 
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  // Ziyaretçi başka siteye yönlendirilmez: kaynaklar sayfanın altındaki Kaynakça'da düz metin olarak listelenir.
+  // Ziyaretçi başka siteye yönlendirilmez: sitede dış bağlantı yoktur.
   const ICON = { football: '⚽', basketball: '🏀', tennis: '🎾', motorsport: '🏎️', other: '🥊' };
   const comp = (m) => `<span class="ico" aria-hidden="true">${ICON[m.sport] || '🏅'}</span>${esc(m.competition)}`;
-  const cite = (n) => { if (state.cites && !state.cites.some((c) => c.title === n.title)) state.cites.push(n); };
   const f = (o) => new Intl.DateTimeFormat('tr-TR', { timeZone: TZ, ...o });
   const hm = f({ hour: '2-digit', minute: '2-digit' });
   const dayF = f({ year: 'numeric', month: '2-digit', day: '2-digit' });
@@ -72,7 +71,7 @@
   }
   applyTheme();
 
-  const state = { data: null, page: 'ana', tab: {}, open: new Set(), timer: null, busy: false, prevScores: new Map(), changed: new Set(), teamQuery: '', notes: new Set(), cites: [] };
+  const state = { data: null, page: 'ana', tab: {}, open: new Set(), timer: null, busy: false, prevScores: new Map(), changed: new Set(), teamQuery: '', notes: new Set() };
 
   // ================= Veri yardımcıları =================
   const allMatches = () => (state.data ? [...state.data.matches.live, ...state.data.matches.upcoming, ...state.data.matches.results] : []);
@@ -152,13 +151,12 @@
   const byTab = (t) => (m) => t === 'all' || (t === 'fav' ? isFav(m) || isFollowed(m) : t === 'turkey' ? m.turkish
     : t.startsWith('c:') ? m.competition === t.slice(2) : m.sport === t);
   // Tüm haberler (öne çıkanlar + diğerleri) puana göre
-  // Sayfalarda yalnızca Türkçe haberler gösterilir; İngilizce kaynaklar gündem sayımında kullanılır ve Kaynakça'da anılır.
+  // Sayfalarda yalnızca Türkçe haberler gösterilir; İngilizce kaynaklar yalnızca gündem sayımında kullanılır.
   const allNews = (d) => [...d.highlights, ...d.moreNews].filter((n) => n.lang === 'tr').sort((a, b) => (b.score || 0) - (a.score || 0));
   const TR_RE = /galatasaray|fenerbah|beşiktaş|trabzonspor|başakşehir|süper lig|milli takım|tff|türk futbol|kocaelispor|göztepe|samsunspor|kasımpaşa|alanyaspor|antalyaspor|konyaspor|kayserispor|rizespor|eyüpspor|gaziantep|gençlerbirliği|karagümrük|kasımpaşa/i;
   const isTrNews = (n) => TR_RE.test(`${n.title} ${n.summary || ''}`);
 
   function newsList(items) {
-    items.forEach(cite);
     return `<ol class="news">${items.map((n) => `<li>
       <h4>${esc(n.title)}</h4>
       ${n.summary ? `<p>${esc(n.summary)}</p>` : ''}
@@ -190,7 +188,6 @@
     const list = (d.buzz || []).map((b) => ({ ...b, m: byId.get(b.id) })).filter((b) => b.m && filter(b.m)).slice(0, n);
     if (!list.length) return '';
     const max = Math.max(1, ...list.map((b) => b.score));
-    list.forEach((b) => b.refs.forEach(cite));
     return `<div class="buzz">${list.map((b) => {
       const m = b.m;
       const st = m.status === 'live' ? `<span class="live">CANLI ${esc(m.statusText || '')}</span>` : m.status === 'post' ? `Bitti · ${esc(when(m.start))}` : esc(when(m.start));
@@ -288,7 +285,7 @@
       const top = items.slice(0, 8); const more = items.slice(8);
       return `<div><h1>Haberler</h1><p class="muted intro">Son 24 saat. Dedikodu yok.</p>${t}</div>
         <div><h2>Öne çıkanlar</h2>${top.length ? newsList(top) : '<p class="hint">Haber yok.</p>'}</div>
-        ${more.length ? `<div><h2>Diğer haberler</h2><ul class="heads">${more.map((n) => { cite(n); return `<li>${esc(n.title)}<span>${esc(n.source)} · ${ago(n.published)}</span></li>`; }).join('')}</ul></div>` : ''}`;
+        ${more.length ? `<div><h2>Diğer haberler</h2><ul class="heads">${more.map((n) => `<li>${esc(n.title)}<span>${esc(n.source)} · ${ago(n.published)}</span></li>`).join('')}</ul></div>` : ''}`;
     },
     diger(d) {
       const vis = (m) => !isFoot(m) && sportOn(m.sport);
@@ -352,8 +349,7 @@
     moveInd();
     const view = $('view');
     if (!state.data && state.page !== 'tercihler') { view.innerHTML = '<p class="muted">Yükleniyor…</p>'; return; }
-    state.cites = [];
-    view.innerHTML = PAGE[state.page](state.data) + (state.data ? kaynakca(state.data) : '');
+    view.innerHTML = PAGE[state.page](state.data);
     if (focus) {
       view.classList.remove('enter'); void view.offsetWidth; view.classList.add('enter');
       clearTimeout(state.enterT); state.enterT = setTimeout(() => view.classList.remove('enter'), 1400);
@@ -369,21 +365,6 @@
       $('source-status').textContent = bad.length ? `Ulaşılamayan: ${bad.map((s) => s.name).join(', ')}` : `${state.data.sources.length} kaynak çalışıyor`;
     }
   }
-  // Sayfanın en altındaki kaynakça: veri sağlayıcılar ve bu sayfada dayanılan haber başlıkları (bağlantısız)
-  // Yalnızca Kaynakça'daki kaynak adları, kaynağın kendi spor sayfasına yeni sekmede bağlanır (sabit adresler).
-  const src = (name, href) => `<a class="src-l" href="${href}" target="_blank" rel="noopener noreferrer">${name}<span class="sr"> (yeni sekmede açılır)</span></a>`;
-  function kaynakca(d) {
-    const okN = d.sources.filter((x) => x.ok).length;
-    const list = (state.cites || []).slice(0, 30);
-    return `<section class="kaynakca" aria-labelledby="kk-h"><h2 id="kk-h">Kaynakça</h2>
-      <p>Skor, fikstür, puan, form: ${src('ESPN', 'https://www.espn.com/soccer/')}. EuroLeague: ${src('EuroLeague', 'https://www.euroleaguebasketball.net/')}. Haber: ${src('Anadolu Ajansı', 'https://www.aa.com.tr/tr/spor')}, ${src('TRT Haber', 'https://www.trthaber.com/spor/')}. Gündem sayımı: ${src('BBC Sport', 'https://www.bbc.com/sport')} (İngilizce).
-      ${okN}/${d.sources.length} kaynak · ${esc(hm.format(new Date(d.generatedAt)))}</p>
-      <p>Notlar bu verilerden otomatik çıkar. "Veriye göre" yalnızca puan ortalaması ve son 5 maçın karşılaştırmasıdır; tahmin ya da tavsiye değildir.
-      "Günün öne çıkan maçları" sırası: Türk takımı, lig önemi ve Türkçe haberlerde geçme sayısı. Bahis verisi değildir.</p>
-      ${list.length ? `<h3>Bu sayfadaki haberler</h3><ol class="cites">${list.map((n) => `<li>${esc(n.source)}${(n.lang ? n.lang !== 'tr' : /BBC/i.test(n.source)) ? ' (İngilizce)' : ''}, “${esc(n.title)}”, ${ago(n.published)}.</li>`).join('')}</ol>` : ''}
-    </section>`;
-  }
-
   // Menüde aktif sayfanın altındaki kayan çizgi
   function moveInd() {
     const ind = $('nav-ind'); const a = document.querySelector('#nav a[aria-current="page"]');

@@ -1,7 +1,7 @@
 # Günlük Spor Bülteni (MVP)
 
 Türkiye'de ve dünyada ilgi gören karşılaşmaları ve spor haberlerini tek sayfada toplayan hafif bir web uygulaması.
-Bütün veriler gerçek kaynaklardan alınır. İçerik içinde dış bağlantı yoktur: kaynaklar her sayfanın altındaki **Kaynakça** bölümünde listelenir (kaynak adı, başlık, saat). Yalnızca Kaynakça'daki kaynak adları, kaynağın kendi spor sayfasına yeni sekmede bağlanır.
+Bütün veriler gerçek kaynaklardan alınır. Sitede dış bağlantı yoktur. Her haberin yanında kaynağı ve saati yazar; veri sağlayıcılar alt bilgide tek satırda anılır.
 
 ## Çalıştırma
 
@@ -65,7 +65,7 @@ Dedikodu / söylenti içerikleri (ör. "gossip", "dedikodu") haber akışına al
 Tercihler yalnızca ziyaretçinin tarayıcısında (`localStorage`) saklanır; sunucuya gönderilmez.
 
 **Gündemdeki Maçlar:** Bir maçın son 24 saatteki haberlerde (AA, TRT, BBC) kaç kez anıldığı sayılır; iki takımın birlikte
-geçtiği haber maçla doğrudan ilgili kabul edilir ve 3 kat ağırlık alır. Kartta haber sayısı ve Türkçe **maç notu** gösterilir; sayımda kullanılan haber başlıkları Kaynakça'ya yazılır.
+geçtiği haber maçla doğrudan ilgili kabul edilir ve 3 kat ağırlık alır. Kartta haber sayısı ve Türkçe **maç notu** gösterilir.
 Bu bir anket veya tahmin değil, gerçek haber sayımıdır.
 
 **Maç notları:** Her maç için kaynak verilerinden Türkçe kısa not üretilir (`lib/notes.js`): başlama saati ve stat, puan durumu (sıra/puan),
@@ -90,7 +90,7 @@ tarayıcıda saklanır. Giriş bölümü her temada koyu kalır.
 
 **Görünüm:** Lig adları ülkesiyle birlikte Türkçe yazılır (ör. "İngiltere Premier Lig", "İtalya Serie A") ve branş ikonuyla
 (⚽ 🏀 🎾 🏎️ 🥊) gösterilir. Takımlar kısaltma yerine tam adlarıyla yazılır (ör. "Crystal Palace"). Sayfalarda yalnızca Türkçe haberler
-yer alır; İngilizce kaynaklar (BBC Sport) yalnızca gündem sayımında kullanılır ve Kaynakça'da anılır.
+yer alır; İngilizce kaynaklar (BBC Sport) yalnızca gündem sayımında kullanılır.
 
 **Tasarım:** "gece maçı" teması: koyu çim yeşili zemin, tebeşir beyazı saha çizgileri, canlı için kırmızı, takip için sarı vurgu.
 Başlık, skor ve sayılarda dar yazı tipi Barlow Condensed; metin, not ve menülerde okunaklı Inter kullanılır. İkisi de siteyle birlikte sunulur

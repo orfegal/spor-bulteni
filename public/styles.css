@@ -344,18 +344,7 @@ h3 .ico { font-size: 15px; }
 .bz-note { margin-top: 12px; }
 .bz-note b { display: block; margin-bottom: 4px; font: 700 14px/1 var(--display); letter-spacing: .08em; color: var(--star); text-transform: uppercase; }
 
-/* ---------------- Kaynakça ---------------- */
-.kaynakca { margin-top: 48px; padding: 18px 18px 14px; border-radius: 16px; background: var(--bg2); border: 1px solid var(--line2); color: var(--muted); font-size: 13.5px; }
-.kaynakca h2 { margin: 0 0 8px; font-size: 20px; color: var(--text); }
-.kaynakca h3 { margin: 14px 0 6px; }
-.kaynakca p { margin: 0 0 8px; }
-.kaynakca b { color: var(--text2); font-weight: 600; }
-.src-l { color: var(--text); font-weight: 700; text-decoration: underline; text-decoration-color: rgba(var(--star-rgb),.5); text-underline-offset: 3px; transition: color .2s, text-decoration-color .2s; }
-.src-l:hover { color: var(--star); text-decoration-color: var(--star); }
-.src-l::after { content: "↗"; margin-left: 2px; font-size: .85em; color: var(--star); }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-.cites { margin: 0; padding-left: 22px; }
-.cites li { padding: 2px 0; }
 
 /* ---------------- Haberler ---------------- */
 .news { margin: 0; padding: 0; list-style: none; counter-reset: n; }
@@ -470,8 +459,7 @@ h3 .ico { font-size: 15px; }
 [data-theme="altin"] .stat { border-color: rgba(233,190,85,.25); background: linear-gradient(180deg, rgba(36,37,43,.85), rgba(20,21,25,.85)); }
 [data-theme="altin"] .stat b { background: var(--gold); -webkit-background-clip: text; background-clip: text; color: transparent; }
 [data-theme="altin"] .stat.live b { background: none; color: var(--live); }
-[data-theme="altin"] .bz, [data-theme="altin"] .yc, [data-theme="altin"] .pref, [data-theme="altin"] .teaser, [data-theme="altin"] .kaynakca, [data-theme="altin"] .hint, [data-theme="altin"] .th {
-  background: linear-gradient(180deg, #212228, #18191d); border-color: rgba(233,190,85,.16); box-shadow: inset 0 1px 0 rgba(255,255,255,.04); }
+[data-theme="altin"] .bz, [data-theme="altin"] .yc, [data-theme="altin"] .pref, [data-theme="altin"] .teaser, [data-theme="altin"]   background: linear-gradient(180deg, #212228, #18191d); border-color: rgba(233,190,85,.16); box-shadow: inset 0 1px 0 rgba(255,255,255,.04); }
 [data-theme="altin"] .bz:hover, [data-theme="altin"] .yc:hover, [data-theme="altin"] .teaser:hover { border-color: rgba(233,190,85,.5); box-shadow: inset 0 1px 0 rgba(255,255,255,.05), 0 16px 40px -24px rgba(233,190,85,.6); }
 [data-theme="altin"] .yc::before { background: var(--gold); }
 [data-theme="altin"] .tabs button, [data-theme="altin"] .chip { background: linear-gradient(180deg, #212228, #18191d); border-color: #2c2d34; border-left: 2px solid rgba(233,190,85,.65); border-right: 2px solid rgba(233,190,85,.65); color: var(--text2); font-weight: 600; }
