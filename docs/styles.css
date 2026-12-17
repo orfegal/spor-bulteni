@@ -610,3 +610,8 @@ h3 .ico { font-size: 15px; }
 .stx-k { display: block; font-size: 12.5px; color: var(--muted); }
 .stx-b { display: block; height: 4px; margin-top: 4px; border-radius: 2px; background: var(--line); overflow: hidden; }
 .stx-b i { display: block; height: 100%; background: var(--star); border-radius: 2px; }
+.copy { font: 600 13px/1 var(--body); padding: 8px 12px; border-radius: 999px; border: 1px solid var(--line); background: var(--bg2); color: var(--text2); cursor: pointer; min-height: 34px; }
+.copy:hover { color: var(--text); border-color: var(--line3); }
+.copy:focus-visible { outline: 2px solid var(--star); outline-offset: 2px; }
+.rg { font-size: 12.5px; color: var(--faint); }
+.rg b { display: inline-block; padding: 1px 6px; border: 1px solid var(--line3); border-radius: 6px; color: var(--text2); font-size: 11.5px; }

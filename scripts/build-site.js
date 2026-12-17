@@ -4,6 +4,7 @@
 const fs = require('fs');
 const path = require('path');
 const { buildBulletin } = require('../lib/bulletin');
+const { updateArchive, trDate } = require('../lib/archive');
 const root = path.join(__dirname, '..');
 // Çıktı klasörü: varsayılan docs/ (GitHub Pages "Deploy from a branch: main /docs" ayarı için)
 const out = path.join(root, process.env.OUT_DIR || 'docs');
@@ -31,6 +32,9 @@ buildBulletin(new Date(), { prevDaily }).then((data) => {
   for (const f of ['app.js', 'styles.css', 'og.png', 'sw.js']) fs.copyFileSync(path.join(root, 'public', f), path.join(out, f));
   fs.mkdirSync(path.join(out, 'fonts'), { recursive: true });
   for (const f of fs.readdirSync(path.join(root, 'public', 'fonts'))) fs.copyFileSync(path.join(root, 'public', 'fonts', f), path.join(out, 'fonts', f));
+  // Sonuç arşivi (bugün hariç son 7 gün sekme olarak gösterilir)
+  const today = trDate(Date.now());
+  data.archiveDays = updateArchive(out, data).filter((x) => x < today).slice(0, 7);
   fs.writeFileSync(path.join(out, 'data.json'), JSON.stringify(data));
   fs.writeFileSync(path.join(out, '.nojekyll'), '');
   const m = data.matches;

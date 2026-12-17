@@ -37,17 +37,17 @@ tarayıcı (public/)  ──GET /api/bulletin──▶  server.js  ──▶ lib
 
 | Alan | Kaynak | Not |
 |---|---|---|
-| Süper Lig, 1. Lig, UEFA ŞL/AL/KL, Premier League, La Liga, Bundesliga, Serie A, Ligue 1 | ESPN skor uç noktaları (`site.api.espn.com`) | Anahtar gerekmez. Gol dakikaları ve kırmızı kartlar dahil. |
+| Süper Lig, 1. Lig, UEFA ŞL/AL/KL, Premier League, La Liga, Bundesliga, Serie A, Ligue 1 | ESPN skor uç noktaları (`site.api.espn.com`) | Anahtar gerekmez. Gol dakikaları ve kırmızı kartlar dahil. Canlı ve biten maçlarda maç özetinden (`summary`) istatistik tablosu (topa sahip olma, şut, isabetli şut, korner, faul, kart, ofsayt, kurtarış, pas isabeti) ve gol/kart akışı. Puan durumundaki tüm takımlar favori listesine girer (maçı olmasa da). |
 | NBA | ESPN | En skorer oyuncular, turnuva notları |
 | ATP / WTA | ESPN | Tekler maçları, set skorları |
 | Formula 1 | ESPN | Seanslar ve ilk 3 |
 | UFC | ESPN | Ana kartın ilk 3 dövüşü |
 | EuroLeague, EuroCup | EuroLeague resmî API (`api-live.euroleague.net`) | Periyot skorları |
-| Efeler Ligi (voleybol, erkekler) | TheSportsDB | `THESPORTSDB_KEY` yoksa herkese açık test anahtarıyla yalnızca sıradaki ve son maç (sayfada belirtilir); anahtarla tüm maçlar. Sultanlar Ligi için ücretsiz kaynak yok; sayfada "Veri yok" yazar. |
+| Efeler Ligi (voleybol, erkekler) | TheSportsDB | `THESPORTSDB_KEY` yoksa herkese açık test anahtarıyla yalnızca sıradaki ve son maç; anahtarla tüm maçlar. Sultanlar Ligi için ücretsiz kaynak yok. |
 | Hentbol: EHF Şampiyonlar Ligi, EHF Avrupa Ligi | TheSportsDB | Varsayılan olarak kapalı. Ücretsiz veri lig başına yalnızca sıradaki ve son maç. Türkiye Hentbol Süper Ligi için ücretsiz kaynak yok. |
 | Beyzbol: MLB | ESPN | Varsayılan olarak kapalı. Sezon arasında Diğer Sporlar'da sıradaki maç tarihi yazar. |
-| Basketbol Süper Ligi, Türkiye voleybol ligi | TheSportsDB | **Yalnızca `THESPORTSDB_KEY` (premium) tanımlıysa.** Ücretsiz anahtar lig başına 1 maç döndürdüğü için yanıltıcı olur; bu yüzden varsayılan kapalı. |
-| Haberler | Anadolu Ajansı Spor RSS, TRT Haber Spor RSS, BBC Sport RSS (genel + futbol) | Yayın tarihi olmayan veya 24 saatten eski haberler elenir. |
+| Basketbol Süper Ligi | TheSportsDB | **Yalnızca `THESPORTSDB_KEY` (premium) tanımlıysa.** Ücretsiz anahtar lig başına 1 maç döndürdüğü için yanıltıcı olur; bu yüzden varsayılan kapalı. |
+| Haberler | Anadolu Ajansı Spor RSS, TRT Haber Spor RSS, BBC Sport RSS (genel + futbol) | Yayın tarihi olmayan, 24 saatten eski ya da hiçbir branşa uymayan haberler elenir. Başlık kaynağın sayfasına gider; altında kaynağın RSS'te verdiği kısa giriş cümlesi yer alır (haberin tam metni yayımlanmaz). |
 
 ## Sayfalar
 
@@ -57,10 +57,10 @@ Tek dosyalık uygulama, adres çubuğundaki `#` ile sayfa sayfa gezilir (mobilde
 |---|---|
 | `#ana` Ana Sayfa | Günün özeti, Günün Yorumu, canlı maçlar, favoriler, sıradaki maçlar (geri sayımlı), **Gündem** (konuşulan maçlar + ilk 3 haber), Diğer Sporlar bağlantısı |
 | `#canli` Canlı | Şu an oynanan maçlar: futbol (lig sekmeli), altında seçili diğer branşlar; canlı maç yoksa sıradaki 5 maç. Menüde canlı maç sayısı rozeti |
-| `#maclar` Maçlar | Yaklaşan futbol maçları; Türkiye / ★ Takımlarım / lig sekmeleri; ☆ ile maç takibi |
-| `#sonuclar` Sonuçlar | Tamamlanan futbol maçları ve golcüler |
-| `#haberler` Gündem | Haberlerde en çok konuşulan maçlar ve futbol haberleri (Türkiye / Dünya) |
-| `#diger` Diğer Sporlar | Basketbol, tenis, motor sporları, UFC: canlı/yaklaşan, sonuçlar, gündem ve haberler |
+| `#maclar` Maçlar | Önümüzdeki 7 günün futbol maçları; Gün ve Lig sıralı filtre çubuğu; lig seçilince o ligin tüm maçları gün gün; ☆ ile maç takibi |
+| `#sonuclar` Sonuçlar | Son 24 saatin futbol sonuçları ve **arşiv** (önceki 7 gün, `docs/arsiv/`); maç notunda istatistik ve maç akışı |
+| `#haberler` Gündem | Haberlerde en çok konuşulan maçlar ve tüm branşların haberleri (Tümü / Türkiye / branş sekmeleri) |
+| `#diger` Diğer Sporlar | Basketbol, voleybol, tenis, motor sporları, hentbol, beyzbol, UFC: canlı/yaklaşan, sonuçlar, gündem ve haberler |
 | `#tercihler` Tercihlerim | Favori takımlar (aramalı), Diğer Sporlar'da gösterilecek branşlar, Türkiye önceliği, sıfırlama |
 
 Uygulama futbol odaklıdır; diğer branşlar bilinçli olarak ayrı sayfada ve daha geri planda tutulur.
@@ -88,6 +88,8 @@ Futbol maçları bugün dahil 7 gün ileriye kadar alınır (`matches.later`); E
 **Günün Yorumu özeti:** Kartların üstünde tek paragraf: bugünkü futbol maçı sayısı, önce Türk takımlarının maçları (saat/durum/skor,
 lig ve "veriye göre" sonucu), sonra öne çıkan diğer maçlar. Yalnızca verideki bilgilerden kurulur; canlı skorla birlikte güncellenir.
 Maç kartlarındaki takım karşılaştırması tablo halindedir (sıra, puan, son 5 maç; önde olan ▲).
+
+**📋 Kopyala:** Günün Yorumu başlığındaki düğme özeti ve gösterilen maçları (saat, skor, notlar) WhatsApp/Telegram grubuna yapıştırmaya hazır düz metin olarak panoya kopyalar; metin "Tahmin değildir · 18+" uyarısı ve site adresiyle biter.
 
 **Günün Yorumu (08:00):** Ana sayfada her sabah 08:00'de (TSİ) bir kez hazırlanan ve gün boyu sabit kalan yorum (`lib/daily.js`).
 O günün tüm futbol maçları için maç notlarından yorum saklanır; GitHub Actions her yayında bir önceki `docs/data.json` içindeki yorumu
@@ -167,9 +169,13 @@ Efektler yalnızca ziyaretçinin cihazında "hareketi azalt" erişilebilirlik ay
   ve "Veri kaynakları" bölümünde açıkça listelenir.
 - ESPN'in Türkiye 1. Lig akışı test sırasında boş döndü; kapsamı sınırlı olabilir.
 - Öne çıkanlar seçimi anahtar kelime ve yenilik puanına dayanır, editoryal bir seçim değildir. BBC haberleri İngilizce gösterilir (EN etiketi).
-- Basketbol Süper Ligi ve voleybol (Sultanlar Ligi, Efeler Ligi) için ücretsiz ve eksiksiz bir kaynak yoktur: TheSportsDB'nin ücretsiz
-  anahtarı lig başına yalnızca 1 maç döndürür. Depo ayarlarında (Settings → Secrets and variables → Actions) `THESPORTSDB_KEY`
-  gizli değişkeni tanımlanırsa bu ligler kendiliğinden eklenir. Tanımlı değilken Diğer Sporlar sayfası "Veri yok" yazar.
+- Basketbol Süper Ligi, Efeler Ligi ve EHF hentbol için ücretsiz ve eksiksiz bir kaynak yoktur: TheSportsDB'nin herkese açık test
+  anahtarı lig başına yalnızca sıradaki ve son maçı döndürür (BSL bu durumda hiç gösterilmez). Depo ayarlarında
+  (Settings → Secrets and variables → Actions) `THESPORTSDB_KEY` gizli değişkeni tanımlanırsa tam fikstür kendiliğinden eklenir.
+  Sultanlar Ligi ve Türkiye Hentbol Süper Ligi için ücretsiz kaynak yoktur.
+- Skor ayrıntısı (istatistik, maç akışı) ESPN'in belgelenmemiş `summary` uç noktasından gelir; sözleşmeli bir kaynak değildir.
+- Canlı maçlarda dakika gösterilmez (anlık görüntüde bayatladığı için); yalnızca "CANLI" ve dakika dışı durumlar (set, uzun not) yazılır.
+- Sonuç arşivi bu özelliğin eklendiği günden itibaren birikir; daha eski günler yoktur. 60 günden eski arşiv dosyaları silinir.
 - TheSportsDB adaptörü premium anahtarla test edilmemiştir.
 
 ## GitHub Pages ile yayın (sunucusuz)
@@ -177,7 +183,8 @@ Efektler yalnızca ziyaretçinin cihazında "hareketi azalt" erişilebilirlik ay
 `.github/workflows/pages.yml` 15 dakikada bir (saat başı yoğunluğundan kaçmak için :07, :22, :37, :52'de) `node scripts/build-site.js` çalıştırır.
 GitHub zamanlanmış işleri garanti etmez; yoğun saatlerde saatlerce gecikebilir. Bu yüzden canlı skorlar listeye değil, tarayıcının 15 saniyelik
 isteğine dayanır. İş gerçek veriyi çekip `docs/` klasörüne
-statik siteyi (`data.json` dahil) üretir ve main dalına gönderir. Gerekli ayarlar: depo **Public** olmalı ve
+statik siteyi (`data.json` ve `arsiv/` dahil) üretir, **duman testinden** (`node scripts/smoke.js docs`: her sayfa başsız
+Chrome'da açılır, boş/hatalı sayfa varsa yayın durur) geçirir ve main dalına gönderir. Gerekli ayarlar: depo **Public** olmalı ve
 Settings → Pages → Source = **Deploy from a branch**, Branch = **main**, Folder = **/docs**.
 
 ## Yayına alma

@@ -3,12 +3,16 @@
 const fs = require('fs');
 const path = require('path');
 const { buildBulletin } = require('../lib/bulletin');
+const { readArchive } = require('../lib/archive');
 const root = path.join(__dirname, '..');
 const read = (f) => fs.readFileSync(path.join(root, 'public', f), 'utf8');
 
 buildBulletin().then((data) => {
   // Artifact sayfaları uzaktan resim yükleyemez: logolar yerine baş harfler gösterilir.
   const strip = (o) => { if (Array.isArray(o)) o.forEach(strip); else if (o && typeof o === 'object') for (const k of Object.keys(o)) { if (k === 'logo' || k === 'image') o[k] = null; else strip(o[k]); } };
+  // Sitenin biriktirdiği sonuç arşivi (docs/arsiv) varsa son 7 gün gömülür
+  data.archive = readArchive(path.join(root, 'docs'));
+  data.archiveDays = Object.keys(data.archive).sort().reverse();
   strip(data);
   const json = JSON.stringify(data).replace(/</g, '\\u003c');
   const gen = new Date(data.generatedAt);

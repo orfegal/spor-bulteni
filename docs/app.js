@@ -290,11 +290,11 @@
     const parts = [`Bugün ${y.items.length} futbol maçı var.`];
     parts.push(tr.length ? `Türk takımları: ${tr.map(one).join('. ')}.` : 'Bugün Türk takımı maçı yok.');
     if (others.length) parts.push(`Öne çıkan diğer maçlar: ${others.map((m) => `${m.home.name} – ${m.away.name} ${st(m)}`).join(', ')}.`);
-    return `<p class="yozet">${esc(parts.join(' '))}</p>`;
+    return parts.join(' ');
   }
   function dailyBlock(d) {
     const y = d.daily; const now = Date.now(); const p = trParts(now);
-    const head = (extra) => `<div class="daily"><h2>Günün Yorumu</h2>${extra}`;
+    const head = (extra, copy = false) => `<div class="daily"><h2>Günün Yorumu${copy ? ' <button type="button" class="copy" data-copy="yorum" title="WhatsApp / Telegram için düz metin">📋 Kopyala</button>' : ''}</h2>${extra}`;
     if (!y || y.date !== trYmd(now)) {
       if (Number(p.hour) < 8) {
         const left = Math.max(0, (8 - Number(p.hour)) * 60 - Number(p.minute));
@@ -303,13 +303,39 @@
       return head('<p class="hint">Yorum birazdan burada.</p></div>');
     }
     if (!y.items.length) return head('<p class="hint">Bugün maç yok.</p></div>');
-    const sum = dailySummary(y);
+    const sum = `<p class="yozet">${esc(dailySummary(y))}</p>`;
     const favs = y.items.filter((it) => isFav(it) || isFollowed(it)).sort((a, b) => ts(a) - ts(b)).slice(0, 8);
     const rest = y.items.filter((it) => !favs.includes(it)).slice(0, favs.length ? Math.max(2, 6 - favs.length) : 6);
+    state.copyItems = [...favs, ...rest];
     return head(`${sum}
       ${favs.length ? `<h3>★ Favorilerin</h3><div class="ylist">${favs.map(dailyCard).join('')}</div>` : ''}
       ${rest.length ? `${favs.length ? '<h3>Diğer maçlar</h3>' : ''}<div class="ylist">${rest.map(dailyCard).join('')}</div>` : ''}
-    </div>`);
+    </div>`, true);
+  }
+
+  // Sonuç arşivi: anlık görüntüde gömülü, sitede arsiv/YYYY-MM-DD.json dosyasından okunur
+  const arcCache = new Map();
+  function archiveGet(day) {
+    const emb = state.data && state.data.archive && state.data.archive[day]; if (emb) return emb;
+    if (arcCache.has(day)) return arcCache.get(day);
+    arcCache.set(day, undefined);
+    fetch(`arsiv/${encodeURIComponent(day)}.json`, { credentials: 'omit' }).then((r) => (r.ok ? r.json() : null)).catch(() => null)
+      .then((j) => { arcCache.set(day, Array.isArray(j) ? j : null); if (state.page === 'sonuclar') render(false); });
+    return undefined;
+  }
+  // Paylaşım metni: gruba yapıştırmaya hazır düz metin (özet + gösterilen maçlar + uyarı)
+  const SITE_URL = 'https://orfegal.github.io/spor-bulteni/';
+  function dailyText(d) {
+    const y = d.daily; const out = [`⚽ Günün Yorumu · ${new Intl.DateTimeFormat('tr-TR', { timeZone: 'Europe/Istanbul', day: 'numeric', month: 'long', year: 'numeric' }).format(new Date())}`, '', dailySummary(y)];
+    for (const it of state.copyItems || []) {
+      const m = allMatches().find((x) => x.id === it.id) || it;
+      const sc = m.status !== 'pre' && m.home.score != null ? ` ${m.home.score}–${m.away.score}` : '';
+      const st = m.status === 'live' ? ' (canlı)' : m.status === 'post' ? ' (bitti)' : '';
+      out.push('', `▪️ ${hm.format(new Date(m.start))} ${m.home.name}${sc ? `${sc} ` : ' – '}${m.away.name}${st} · ${m.competition}`);
+      for (const x of it.text || []) if (!/^(Canlı|Berabere:|Kazanan:|Bitti:)/.test(x)) out.push(`   ${x}`);
+    }
+    out.push('', 'Veriler: ESPN, EuroLeague, AA, TRT. Tahmin değildir · 18+', SITE_URL);
+    return out.join('\n');
   }
 
   // Günün özeti kartı (ana sayfa)
@@ -397,12 +423,24 @@
         <div>${items.length ? grouped(items, 'today', { page: 'maclar' }) : '<p class="hint">Bu gün için seçili sekmede maç yok; başka bir gün seçin.</p>'}</div>`;
     },
     sonuclar(d) {
-      const list = d.matches.results.filter(isFoot);
-      const t = tabs('sonuclar', leagueKeys(list));
+      // Gün seçimi: Son 24 saat (canlı veri) ya da arşivdeki önceki günler
+      const days = d.archiveDays || [];
+      const yday = trYmd(Date.now() - 864e5).replace(/^(\d{4})(\d{2})(\d{2})$/, '$1-$2-$3');
+      const dk = days.length ? tabs('sgun', [['all', 'Son 24 saat'], ...days.map((x) => { const dt = new Date(`${x}T12:00:00Z`); return [x, x === yday ? 'Dün' : wdF.format(dt), dmF.format(dt)]; })], 'days') : '';
+      const sel = state.tab.sgun && state.tab.sgun !== 'all' ? state.tab.sgun : null;
+      let list;
+      if (sel) {
+        const a = archiveGet(sel);
+        if (a === undefined) return `<div><h1>Sonuçlar</h1>${fbar([['Gün', dk]])}</div><p class="hint">Arşiv yükleniyor…</p>`;
+        if (a === null) return `<div><h1>Sonuçlar</h1>${fbar([['Gün', dk]])}</div><p class="hint">Bu günün arşivi alınamadı.</p>`;
+        list = a.filter(isFoot);
+      } else list = d.matches.results.filter(isFoot);
+      const t = tabs('sonuclar', leagueKeys(list), 'scroll');
       const items = list.filter(byTab(state.tab.sonuclar));
-      return `<div><h1>Sonuçlar</h1>${t}</div>
-        <div>${items.length ? grouped(items, 'res', { detail: true, page: 'sonuclar', full: state.tab.sonuclar.startsWith('c:') }) : '<p class="hint">Biten maç yok.</p>'}</div>`;
+      return `<div><h1>Sonuçlar</h1>${dk ? fbar([['Gün', dk], ['Lig', t]]) : t}</div>
+        <div>${items.length ? grouped(items, sel ? `arc-${sel}` : 'res', { detail: !sel, page: 'sonuclar', full: state.tab.sonuclar.startsWith('c:') }) : '<p class="hint">Biten maç yok.</p>'}</div>`;
     },
+
     haberler(d) {
       // Tüm branşların haberleri burada; sekmeler: Tümü, Türkiye, ardından haberi olan her açık spor
       const all = allNews(d).filter((n) => sportOn(n.category));
@@ -911,6 +949,14 @@
   document.addEventListener('click', (e) => {
     const t = e.target.closest('[data-tab]');
     if (t) { const v = t.dataset.tab; const i = v.indexOf(':'); state.tab[v.slice(0, i)] = v.slice(i + 1); render(false); if (t.classList.contains('h3-link')) window.scrollTo({ top: 0, behavior: 'smooth' }); return; }
+    const cpy = e.target.closest('[data-copy]');
+    if (cpy) {
+      const txt = dailyText(state.data);
+      const done = (ok) => { cpy.textContent = ok ? '✓ Kopyalandı' : 'Kopyalanamadı'; setTimeout(() => { cpy.textContent = '📋 Kopyala'; }, 2500); };
+      const fallback = () => { const ta = document.createElement('textarea'); ta.value = txt; ta.setAttribute('readonly', ''); ta.style.position = 'fixed'; ta.style.opacity = '0'; document.body.appendChild(ta); ta.select(); let ok = false; try { ok = document.execCommand('copy'); } catch { ok = false; } ta.remove(); done(ok); };
+      try { navigator.clipboard.writeText(txt).then(() => done(true), fallback); } catch { fallback(); }
+      return;
+    }
     const nt = e.target.closest('[data-note]');
     if (nt) {
       const id = nt.dataset.note; if (state.notes.has(id)) state.notes.delete(id); else state.notes.add(id);
@@ -939,13 +985,6 @@
       savePrefs(); $('team-chips').innerHTML = teamChips(); return;
     }
     if (e.target.closest('[data-bell]')) { enableNotify(); return; }
-    const cp = e.target.closest('[data-copy]');
-    if (cp) {
-      const ta = $(cp.dataset.copy); const done = () => { cp.textContent = 'Kopyalandı ✓'; setTimeout(() => { cp.textContent = 'Kodu kopyala'; }, 1800); };
-      if (navigator.clipboard) navigator.clipboard.writeText(ta.value).then(done, () => { ta.select(); });
-      else { ta.select(); document.execCommand('copy'); done(); }
-      return;
-    }
     const th = e.target.closest('[data-theme-set]');
     if (th) { prefs.themeSel = th.dataset.themeSet; savePrefs(); applyTheme(); render(false); return; }
     const rs = e.target.closest('[data-reset]');
