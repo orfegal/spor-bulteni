@@ -74,6 +74,10 @@ son 5 maç (G/B/M), biten maçta sonuç, golcüler ve kırmızı kartlar. "Veriy
 puanının karşılaştırmasıdır; haber metni çevrilmez, yorum uydurulmaz. Maç listelerinde maç adına dokununca not açılır.
 Puan durumu ESPN'in `standings` uç noktasından gelir (30 dk önbellek).
 
+**Günün Özeti (ana sayfa):** Üç kısa liste: 🔔 Bildirimlerim (favori ve ☆ maçlardan bugün gelen başlama/gol/bitiş uyarıları;
+yalnızca bu tarayıcıda, `localStorage`'da, yalnızca bugünün kayıtları), 🇹🇷 Bugün TR maçları (Türk takımlarının bugünkü maçları, futbol önce)
+ve ✓ Sonuçlarım (favori ve ☆ maçların son 36 saatteki sonuçları). Widget'ta sayaçlar kalır.
+
 **Günün Yorumu (08:00):** Ana sayfada her sabah 08:00'de (TSİ) bir kez hazırlanan ve gün boyu sabit kalan yorum (`lib/daily.js`).
 O günün tüm futbol maçları için maç notlarından yorum saklanır; GitHub Actions her yayında bir önceki `docs/data.json` içindeki yorumu
 korur, 08:00'den sonraki ilk yayında yenisini üretir. Tarayıcıda önce ziyaretçinin favori takımlarının ve ☆ ile takip ettiği maçlar

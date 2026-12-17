@@ -60,6 +60,15 @@
   }
   let prefs = loadPrefs();
   function savePrefs() { try { localStorage.setItem(KEY, JSON.stringify(prefs)); } catch { /* yoksay */ } }
+  // Favori maç bildirimleri günlüğü: yalnızca bu tarayıcıda, yalnızca bugünün kayıtları
+  const LOG_KEY = `${KEY}-olaylar`;
+  function loadLog() {
+    try { const a = JSON.parse(localStorage.getItem(LOG_KEY) || '[]'); return Array.isArray(a) ? a.filter((e) => e && trYmd(e.t) === trYmd(Date.now())) : []; } catch { return []; }
+  }
+  function logEvent(e) {
+    const a = [e, ...loadLog()].slice(0, 30);
+    try { localStorage.setItem(LOG_KEY, JSON.stringify(a)); } catch { /* yoksay */ }
+  }
 
   // ================= Temalar =================
   // [kimlik, ad, açıklama, tarayıcı çubuğu rengi]
@@ -244,7 +253,8 @@
 
   // Günün özeti kartı (ana sayfa ve widget)
   const CLOCK = '<time class="dclock" title="Türkiye saati"><span class="dc-hm">--<span class="col">:</span>--</span><span class="sec dc-s">:--</span></time>';
-  function hero(d, live) {
+  function hero(d, live, mini = false) {
+    if (mini) return `<section class="hero"><div class="pitch" aria-hidden="true"></div><h1>Günün Özeti</h1>${ozet(d)}</section>`;
     const todayCount = [...d.matches.live, ...d.matches.upcoming].filter(isFoot).length;
     const stat = (n, l, c = '') => `<div class="stat${c}"><b data-n="${n}">${n}</b><span>${l}</span></div>`;
     return `<section class="hero"><div class="pitch" aria-hidden="true"></div>
@@ -252,6 +262,27 @@
         <h1>Günün Özeti</h1><p class="lead">${summary(d)}</p>
         <div class="stats">${live.length ? stat(live.length, 'Canlı', ' live') : ''}${stat(todayCount, 'Maç')}${stat(d.matches.results.filter(isFoot).length, 'Sonuç')}${stat(allNews(d).filter(isFoot).length, 'Haber')}</div>
       </section>`;
+  }
+
+  // Ana sayfa mini özeti: favori bildirimleri, bugünün TR maçları, seçilen maçların sonuçları
+  function ozet(d) {
+    const now = Date.now(); const today = trYmd(now);
+    const sc = (m) => (m.status === 'pre' || (m.home.score == null && m.away.score == null) ? '' : `<b class="oz-s">${esc(m.home.score ?? '')}–${esc(m.away.score ?? '')}</b>`);
+    const tag = (m) => (m.status === 'live' ? '<span class="oz-t live">CANLI</span>' : m.status === 'post' ? '<span class="oz-t">Bitti</span>' : `<span class="oz-t">${esc(hm.format(new Date(m.start)))}</span>`);
+    const line = (m) => `<li>${tag(m)}<span class="oz-m">${esc(m.home.name)} – ${esc(m.away.name)}</span>${sc(m)}</li>`;
+    const all = allMatches().filter((m) => m.kind === 'versus' && sportOn(m.sport));
+    const hasMine = prefs.teams.length || prefs.follow.length;
+    const log = loadLog().slice(0, 5);
+    const tr = all.filter((m) => m.turkish && trYmd(ts(m)) === today).sort((a, b) => isFoot(b) - isFoot(a) || ts(a) - ts(b)).slice(0, 6);
+    const res = all.filter((m) => m.status === 'post' && (isFav(m) || isFollowed(m)) && now - ts(m) < 36 * 36e5).sort((a, b) => ts(b) - ts(a)).slice(0, 5);
+    const box = (title, body) => `<div class="oz-box"><h3>${title}</h3>${body}</div>`;
+    const hint = (t) => `<p class="oz-h">${t}</p>`;
+    return `<div class="ozet">
+      ${box('🔔 Bildirimlerim', log.length ? `<ul>${log.map((e) => `<li><span class="oz-t">${esc(hm.format(new Date(e.t)))}</span><span class="oz-m">${esc(e.title)} · ${esc(e.body)}</span></li>`).join('')}</ul>`
+        : hint(hasMine ? 'Bugün bildirim yok.' : 'Favori yok. ☆ ile ekle.'))}
+      ${box('🇹🇷 Bugün TR maçları', tr.length ? `<ul>${tr.map(line).join('')}</ul>` : hint('Bugün Türk takımı maçı yok.'))}
+      ${box('✓ Sonuçlarım', res.length ? `<ul>${res.map(line).join('')}</ul>` : hint(hasMine ? 'Biten favori maç yok.' : 'Seçtiğin maçların sonucu burada çıkar.'))}
+    </div>`;
   }
 
   // Widget kodu: ziyaretçinin seçili teması ve isteğe bağlı sıradaki maçlar
@@ -282,7 +313,7 @@
       const others = [...d.matches.live, ...d.matches.upcoming].filter((m) => !isFoot(m) && sportOn(m.sport));
       const otherLive = others.filter((m) => m.status === 'live').length;
 
-      let h = hero(d, live);
+      let h = hero(d, live, true);
       if (LIVE_OK && !WIDGET && !prefs.notify) h += '<div class="notibar"><span>🔔 Gol olunca bildirim al</span><button class="btn" type="button" data-bell>Aç</button></div>';
       h += dailyBlock(d);
       if (live.length) h += `<div><h2><span class="ldot" aria-hidden="true"></span>Canlı <a href="#canli">Tümü</a></h2>${live.slice(0, 8).map((m) => row(m)).join('')}</div>`;
@@ -635,8 +666,8 @@
       if (changed) {
         regroup(state.data);
         state.prevScores = new Map(allMatches().map((m) => [m.id, scoreKey(m)]));
-        render(false); ticker(state.data);
         for (const ev of events) announce(ev.m, ev.before);
+        render(false); ticker(state.data);
       }
       if (ok) { state.liveAt = Date.now(); $('updated').textContent = `Canlı skor ${hm.format(new Date())}`; }
     } catch { /* ağ hatası: bir sonraki turda yeniden denenir */ } finally { polling = false; }
@@ -685,6 +716,7 @@
       body = `${sc}${g}`;
     }
     if (!title) return;
+    if (mine(m)) logEvent({ t: Date.now(), id: m.id, title, body });
     toast(`${title}: ${body}`);
     if (prefs.notify) notify(title, `${body}\n${m.competition}`, m.id);
   }
