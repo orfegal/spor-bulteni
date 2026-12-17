@@ -468,6 +468,8 @@
       if (sc.length && sc.every((s) => !s.ok && !s.stale)) out.push('Skorlar alınamadı; liste eksik olabilir.');
       const stale = d.sources.filter((s) => s.stale);
       if (stale.length) out.push(`Eski veri gösteriliyor: ${stale.map((s) => esc(s.name)).join(', ')}`);
+      const age = Date.now() - Date.parse(d.generatedAt);
+      if (!SITE && age > 45 * 60e3) out.push(`Maç listesi ${esc(hm.format(new Date(d.generatedAt)))}'de güncellendi. Canlı skorlar anlık.`);
     }
     $('alerts').innerHTML = out.map((t) => `<p class="alert">${t}</p>`).join('');
   }
@@ -533,21 +535,27 @@
     }
     return out;
   }
-  // Takip edilecek ligler: canlı maçı olan ya da maçı başlamış görünen (başlama saati geçmiş, durum "pre") ligler
-  function liveLeagues() {
-    if (!state.data) return [];
-    const now = Date.now(); const set = new Set();
+  // Sorgulanacak maçlar: canlı olanlar ve başlama saati geçtiği halde listede hâlâ "başlamadı" görünenler.
+  // ESPN (futbol, NBA, tenis) lig skor tablosundan; EuroLeague/EuroCup maç başına resmî API'den okunur.
+  const ELAPI = 'https://api-live.euroleague.net/v2/competitions/';
+  function liveTargets() {
+    const out = { leagues: new Set(), el: [] };
+    if (!state.data) return out;
+    const now = Date.now();
     for (const m of [...state.data.matches.live, ...state.data.matches.upcoming]) {
-      if (!m.league || !/^espn-/.test(m.id) || m.kind !== 'versus') continue;
-      if (m.status === 'live' || (m.status === 'pre' && ts(m) <= now + 60e3 && ts(m) > now - 4 * 3600e3)) set.add(m.league);
+      if (m.kind !== 'versus') continue;
+      if (!(m.status === 'live' || (m.status === 'pre' && ts(m) <= now + 60e3 && ts(m) > now - 4 * 3600e3))) continue;
+      if (/^espn-/.test(m.id) && m.league) out.leagues.add(m.league);
+      else if (/^el-[A-Z]\d{4}_\d+$/.test(m.id)) out.el.push(m);
     }
-    return [...set];
+    return out;
   }
   const liveCache = new Map(); // id → {at, patch}: yeni data.json eski skor getirirse canlı veri korunur
   function applyPatch(m, p) {
     const before = { status: m.status, score: `${m.home.score}-${m.away.score}` };
     Object.assign(m, { status: p.status, statusText: p.statusText });
     m.home = { ...m.home, score: p.hs, winner: p.hw }; m.away = { ...m.away, score: p.as, winner: p.aw };
+    if (p.info !== undefined) m.info = p.info;
     if (p.facts) { m.facts = p.facts; m.info = [p.facts.goals.length ? `⚽ ${p.facts.goals.join(', ')}` : '', p.facts.reds.length ? `🟥 ${p.facts.reds.join(', ')}` : ''].filter(Boolean).join(' · ') || m.info; }
     if (m.note || m.status !== 'pre') m.note = [...scoreLines(m), ...(m.note || []).filter((x) => !SCORE_LINE.test(x))];
     return before;
@@ -568,32 +576,61 @@
     if (any) regroup(d);
   }
   let polling = false;
+  const getJson = (u) => fetch(u, { cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer' }).then((r) => (r.ok ? r.json() : null));
+  function side2(home, away, pre) { return { hs: pre ? null : String(home.score ?? ''), as: pre ? null : String(away.score ?? ''), hw: !!home.winner, aw: !!away.winner }; }
+  // ESPN skor tablosu → {id: yama}
+  function espnPatches(data, byId, out) {
+    for (const e of data.events || []) {
+      // Takım sporları: e.competitions[0]; tenis: e.groupings[].competitions[]
+      const comps = e.groupings ? e.groupings.flatMap((g) => g.competitions || []).map((c) => [`espn-${c.id}`, c]) : [[`espn-${e.id}`, e.competitions && e.competitions[0]]];
+      for (const [id, c] of comps) {
+        const m = byId.get(id); if (!m || !c || !c.competitors) continue;
+        const status = espnStatus(c.status || e.status); const st = ((c.status || e.status) || {}).type || {}; const pre = status === 'pre';
+        if (m.sport === 'tennis') {
+          const [a, b] = c.competitors; const sets = (t) => (t.linescores || []).filter((x) => x.winner).length;
+          const line = (a.linescores || []).map((x, k) => `${x.value}-${((b.linescores || [])[k] || {}).value ?? ''}`).join(' ');
+          out.set(id, { status, statusText: pre ? null : stTr(st.shortDetail), hs: pre ? null : String(sets(a)), as: pre ? null : String(sets(b)), hw: !!a.winner, aw: !!b.winner, info: pre ? m.info : `Setler: ${line}` });
+        } else {
+          const home = c.competitors.find((x) => x.homeAway === 'home') || c.competitors[0];
+          const away = c.competitors.find((x) => x.homeAway === 'away') || c.competitors[1];
+          out.set(id, { status, statusText: pre ? null : stTr(st.shortDetail), ...side2(home, away, pre), facts: m.sport === 'football' ? facts(c) : null });
+        }
+      }
+    }
+  }
+  // EuroLeague tek maç → yama (bu kaynak canlı skoru gecikmeli verebilir)
+  function elPatch(m, g) {
+    if (!g || !g.local || !g.road) return null;
+    const hs = g.local.score; const as = g.road.score; const started = Date.now() >= ts(m);
+    if (g.played) return { status: 'post', statusText: 'Bitti', hs: String(hs), as: String(as), hw: hs > as, aw: as > hs };
+    if (!started) return null;
+    const has = hs || as;
+    return { status: 'live', statusText: has ? 'Canlı' : 'Başladı · skor bekleniyor', hs: has ? String(hs) : null, as: has ? String(as) : null, hw: false, aw: false };
+  }
   async function pollLive() {
     if (!LIVE_OK || polling || !state.data || (document.hidden && !(prefs.notify && canNotify()))) return;
-    const leagues = liveLeagues(); if (!leagues.length) return;
+    const tg = liveTargets(); if (!tg.leagues.size && !tg.el.length) return;
     polling = true;
     const now = Date.now(); const dates = `${nyYmd(now - 12 * 3600e3)}-${nyYmd(now)}`;
     const byId = new Map(allMatches().map((m) => [m.id, m]));
     const events = [];
     try {
-      const res = await Promise.allSettled(leagues.map((l) => fetch(`${ESPN}${l}/scoreboard?dates=${dates}`, { cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer' }).then((r) => (r.ok ? r.json() : null))));
+      const patches = new Map(); let ok = 0;
+      const jobs = [...tg.leagues].map((l) => getJson(`${ESPN}${l}/scoreboard?dates=${/^tennis\//.test(l) ? nyYmd(now) : dates}`).then((d) => { if (d) { ok++; espnPatches(d, byId, patches); } }));
+      for (const m of tg.el) {
+        const [, comp, season, code] = /^el-([A-Z])(\d{4})_(\d+)$/.exec(m.id);
+        jobs.push(getJson(`${ELAPI}${comp}/seasons/${comp}${season}/games/${code}`).then((g) => { if (g) { ok++; const p = elPatch(m, g); if (p) patches.set(m.id, p); } }));
+      }
+      await Promise.allSettled(jobs);
       let changed = false;
-      for (const r of res) {
-        if (r.status !== 'fulfilled' || !r.value) continue;
-        for (const e of r.value.events || []) {
-          const m = byId.get(`espn-${e.id}`); const c = e.competitions && e.competitions[0]; if (!m || !c) continue;
-          const home = c.competitors.find((x) => x.homeAway === 'home') || c.competitors[0];
-          const away = c.competitors.find((x) => x.homeAway === 'away') || c.competitors[1];
-          const status = espnStatus(c.status || e.status); const st = (c.status || e.status).type || {};
-          const pre = status === 'pre';
-          const patch = { status, statusText: pre ? null : stTr(st.shortDetail), hs: pre ? null : String(home.score ?? ''), as: pre ? null : String(away.score ?? ''), hw: !!home.winner, aw: !!away.winner, facts: m.sport === 'football' ? facts(c) : null };
-          if (patch.status === m.status && patch.hs === m.home.score && patch.as === m.away.score && patch.statusText === m.statusText) continue;
-          liveCache.set(m.id, { at: Date.now(), patch });
-          const before = applyPatch(m, patch);
-          changed = true;
-          if (`${m.home.score}-${m.away.score}` !== before.score && !pre) state.changed.add(m.id);
-          events.push({ m, before });
-        }
+      for (const [id, patch] of patches) {
+        const m = byId.get(id);
+        if (patch.status === m.status && patch.hs === m.home.score && patch.as === m.away.score && patch.statusText === m.statusText) continue;
+        liveCache.set(m.id, { at: Date.now(), patch });
+        const before = applyPatch(m, patch);
+        changed = true;
+        if (`${m.home.score}-${m.away.score}` !== before.score && patch.status !== 'pre') state.changed.add(m.id);
+        events.push({ m, before });
       }
       if (changed) {
         regroup(state.data);
@@ -601,7 +638,7 @@
         render(false); ticker(state.data);
         for (const ev of events) announce(ev.m, ev.before);
       }
-      $('updated').textContent = `Canlı skor ${hm.format(new Date())}`;
+      if (ok) { state.liveAt = Date.now(); $('updated').textContent = `Canlı skor ${hm.format(new Date())}`; }
     } catch { /* ağ hatası: bir sonraki turda yeniden denenir */ } finally { polling = false; }
   }
   if (LIVE_OK) {

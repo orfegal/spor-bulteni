@@ -87,9 +87,11 @@ tarayıcıda saklanır. Giriş bölümü her temada koyu kalır.
 
 **Saat:** Sayfanın en üstünde Türkiye saatini gösteren dijital saat (SS:DD:ss) vardır. Son güncelleme saati alt bilgidedir.
 
-**Canlı skor:** Site 30 dakikada bir derlenir. Canlı (ya da başlama saati geçmiş) futbol ve NBA maçı varken tarayıcı skorları
-15 saniyede bir doğrudan ESPN'den çeker (ESPN tarayıcı isteklerine izin verir; anahtar gerekmez). Skor, dakika, goller, liste ve kayan şerit
+**Canlı skor:** Maç listesi (`data.json`) GitHub Actions'ta derlenir. Canlı (ya da başlama saati son 4 saat içinde geçmiş) maç varken
+tarayıcı skorları 15 saniyede bir doğrudan kaynaktan çeker: futbol, NBA ve tenis için ESPN, EuroLeague/EuroCup için EuroLeague API
+(ikisi de tarayıcı isteklerine izin verir; anahtar gerekmez). Skor, dakika, set, goller, durum (başladı/bitti), liste ve kayan şerit
 güncellenir; alt bilgide "Canlı skor SS:DD" yazar. Yeni `data.json` daha eski skor getirirse tarayıcıdaki canlı skor korunur.
+Liste 45 dakikadan eskiyse sayfanın üstünde "Maç listesi SS:DD'de güncellendi. Canlı skorlar anlık." uyarısı çıkar.
 
 **Maç ayrıntısı:** Futbol maçında nota dokununca ESPN'den aralarındaki son maçlar, iki takımın skorlu son 5 maçı, açıklandıysa ilk 11
 (maçtan yaklaşık 1 saat önce) gösterilir. Bahis oranı gösterilmez.
@@ -159,7 +161,9 @@ Efektler yalnızca ziyaretçinin cihazında "hareketi azalt" erişilebilirlik ay
 
 ## GitHub Pages ile yayın (sunucusuz)
 
-`.github/workflows/pages.yml` her 30 dakikada bir `node scripts/build-site.js` çalıştırır; gerçek veriyi çekip `docs/` klasörüne
+`.github/workflows/pages.yml` 15 dakikada bir (saat başı yoğunluğundan kaçmak için :07, :22, :37, :52'de) `node scripts/build-site.js` çalıştırır.
+GitHub zamanlanmış işleri garanti etmez; yoğun saatlerde saatlerce gecikebilir. Bu yüzden canlı skorlar listeye değil, tarayıcının 15 saniyelik
+isteğine dayanır. İş gerçek veriyi çekip `docs/` klasörüne
 statik siteyi (`data.json` dahil) üretir ve main dalına gönderir. Gerekli ayarlar: depo **Public** olmalı ve
 Settings → Pages → Source = **Deploy from a branch**, Branch = **main**, Folder = **/docs**.
 

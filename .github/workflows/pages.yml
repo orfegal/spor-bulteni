@@ -1,12 +1,13 @@
 name: Bülteni yayınla
 
-# Her 30 dakikada bir gerçek veriyi çekip siteyi yeniler.
+# Gerçek veriyi çekip siteyi yeniler. GitHub zamanlanmış işleri yoğunlukta geciktirir ya da atlar;
+# bu yüzden saat başı/yarım dışında, 15 dakikada bir denenir. Canlı skorlar ayrıca tarayıcıda anlık güncellenir.
 # Pages ayarı hangisi olursa olsun çalışır:
 #  - Source = GitHub Actions  → "deploy" işi doğrudan yayınlar
 #  - Source = Deploy from a branch (main, /docs) → güncellenen docs/ klasöründen yayınlanır
 on:
   schedule:
-    - cron: '*/30 * * * *'   # GitHub yoğunlukta birkaç dakika geciktirebilir
+    - cron: '7,22,37,52 * * * *'
   workflow_dispatch:
   push:
     branches: [main]
