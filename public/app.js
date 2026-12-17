@@ -100,11 +100,14 @@
   const scoreKey = (m) => (m.kind === 'versus' ? `${m.home.score}-${m.away.score}-${m.status}` : m.status);
 
   // ================= Parçalar =================
+  // Maç dakikası (38', 45'+2') gösterilmez; yalnızca "CANLI" ve dakika dışı durumlar (İY, set, uzun not) yazılır
+  const MIN_RE = /^\d+'?(\s*\+\s*\d+'?)?$/;
+  const liveSt = (m) => (m.statusText && m.statusText !== 'Canlı' && !MIN_RE.test(m.statusText.trim()) ? m.statusText : '');
   function row(m, { detail = false, countdownOn = false } = {}) {
     let t = esc(when(m.start)); let cls = 't'; let longSt = '';
     if (m.status === 'live') {
       // Sol sütun dar: yalnızca kısa durum (67', İY, 1. set) orada; uzun durum takımların altına yazılır
-      const stx = m.statusText && m.statusText !== 'Canlı' ? m.statusText : '';
+      const stx = liveSt(m);
       if (stx.length > 8) longSt = stx;
       t = `CANLI${stx && !longSt ? ` ${esc(stx)}` : ''}`; cls += ' live';
     }
@@ -223,7 +226,7 @@
     const max = Math.max(1, ...list.map((b) => b.score));
     return `<div class="buzz">${list.map((b) => {
       const m = b.m;
-      const st = m.status === 'live' ? `<span class="live">CANLI ${esc(m.statusText || '')}</span>` : m.status === 'post' ? `Bitti · ${esc(when(m.start))}` : esc(when(m.start));
+      const st = m.status === 'live' ? `<span class="live">CANLI${liveSt(m) ? ` ${esc(liveSt(m))}` : ''}</span>` : m.status === 'post' ? `Bitti · ${esc(when(m.start))}` : esc(when(m.start));
       const sc = m.status !== 'pre' && m.home.score != null ? `<span class="s">${esc(m.home.score)} – ${esc(m.away.score)}</span>` : '';
       return `<article class="bz" data-id="${esc(m.id)}">
         <div class="bz-top"><span>${comp(m)}</span><span>${st}</span></div>
@@ -256,7 +259,7 @@
   function dailyCard(it) {
     const m = allMatches().find((x) => x.id === it.id);
     let st = esc(when(it.start));
-    if (m && m.status === 'live') st = `<span class="live">CANLI ${esc(m.statusText || '')} · ${esc(m.home.score)}–${esc(m.away.score)}</span>`;
+    if (m && m.status === 'live') st = `<span class="live">CANLI${liveSt(m) ? ` ${esc(liveSt(m))}` : ''} · ${esc(m.home.score)}–${esc(m.away.score)}</span>`;
     else if (m && m.status === 'post') st = `Bitti · <b>${esc(m.home.score)}–${esc(m.away.score)}</b>`;
     else if (m && m.status === 'postponed') st = 'Ertelendi';
     const fl = isFollowed(it);
@@ -604,11 +607,11 @@
     return { goals, reds };
   }
   // Maç notundaki skor satırları (lib/notes.js ile aynı ifadeler)
-  const SCORE_LINE = /^(Canlı \(|Berabere:|Kazanan:|Bitti:|Goller:|Gol yok\.|Kırmızı kart:)/;
+  const SCORE_LINE = /^(Canlı( \(|:)|Berabere:|Kazanan:|Bitti:|Goller:|Gol yok\.|Kırmızı kart:)/;
   function scoreLines(m) {
     if (m.status !== 'live' && m.status !== 'post') return [];
     const sc = `${m.home.name} ${m.home.score}–${m.away.score} ${m.away.name}`; const h = Number(m.home.score); const a = Number(m.away.score);
-    const out = [m.status === 'live' ? `Canlı (${m.statusText || '-'}): ${sc}.` : h === a ? (m.sport === 'football' ? `Berabere: ${sc}.` : `Bitti: ${sc}.`) : `Kazanan: ${h > a ? m.home.name : m.away.name}.`];
+    const out = [m.status === 'live' ? `Canlı${liveSt(m) ? ` (${liveSt(m)})` : ''}: ${sc}.` : h === a ? (m.sport === 'football' ? `Berabere: ${sc}.` : `Bitti: ${sc}.`) : `Kazanan: ${h > a ? m.home.name : m.away.name}.`];
     if (m.facts) {
       if (m.facts.goals.length) out.push(`Goller: ${m.facts.goals.join(', ')}.`);
       else if (m.status === 'post' && h === 0 && a === 0) out.push('Gol yok.');
