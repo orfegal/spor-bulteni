@@ -62,7 +62,70 @@
     return JSON.parse(JSON.stringify(DEFAULTS));
   }
   let prefs = loadPrefs();
-  function savePrefs() { try { localStorage.setItem(KEY, JSON.stringify(prefs)); } catch { /* yoksay */ } }
+  function saveLocal() { try { localStorage.setItem(KEY, JSON.stringify(prefs)); } catch { /* yoksay */ } }
+  // Her kayıt: bu tarayıcıya yazılır; üye girişi varsa kısa bir beklemeden sonra hesaba da gönderilir
+  function savePrefs() {
+    saveLocal();
+    if (sync.code && SYNC_URL) { sync.dirty = true; saveSync(); clearTimeout(pushT); pushT = setTimeout(syncPush, 1200); }
+  }
+
+  // ================= Üye senkronu (Cloudflare Worker + D1) =================
+  // Sitede üye kodu girilmişse tercihler (favoriler, ☆ maçlar, sporlar, tema) cihazlar arasında eşitlenir.
+  // Bildirim izni cihaza özgüdür, eşitlenmez. Çakışmada son yazan kazanır. Kod yalnızca bu tarayıcıda durur.
+  const SYNC_URL = (() => { const m = document.querySelector('meta[name="sync-url"]'); const u = (m && m.content) || ''; return !SITE && /^https:\/\/[a-z0-9.-]+$/i.test(u) ? u : ''; })();
+  const SYNC_KEY = `${KEY}-uye`;
+  const sync = (() => { try { return JSON.parse(localStorage.getItem(SYNC_KEY)) || {}; } catch { return {}; } })();
+  function saveSync() { try { localStorage.setItem(SYNC_KEY, JSON.stringify(sync)); } catch { /* yoksay */ } }
+  const SYNCED = ['teams', 'follow', 'sports', 'turkeyFirst', 'notifyAll', 'themeSel'];
+  const pickSynced = (p) => Object.fromEntries(SYNCED.filter((k) => p[k] !== undefined).map((k) => [k, p[k]]));
+  const fmtCode = (c) => String(c || '').toUpperCase().replace(/[^0-9A-Z]/g, '').replace(/(.{5})(?=.)/g, '$1-');
+  let pushT = null;
+  async function syncApi(method, path, body) {
+    const r = await fetch(`${SYNC_URL}${path}`, {
+      method, credentials: 'omit', referrerPolicy: 'no-referrer', cache: 'no-store',
+      headers: { Authorization: `Bearer ${sync.code}`, ...(body ? { 'Content-Type': 'application/json' } : {}) },
+      body: body ? JSON.stringify(body) : undefined,
+    });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) { const e = new Error(j.error || `HTTP ${r.status}`); e.status = r.status; throw e; }
+    return j;
+  }
+  function syncFail(e) {
+    if (e.status === 401) { delete sync.code; delete sync.label; sync.err = 'Kod geçersiz. Yöneticiden kodunu kontrol et.'; }
+    else sync.err = 'Sunucuya ulaşılamadı; değişikliklerin bu cihazda duruyor, sonra yeniden gönderilecek.';
+    saveSync(); if (state.page === 'tercihler') render(false);
+  }
+  async function syncPush() {
+    if (!SYNC_URL || !sync.code) return;
+    try { const r = await syncApi('PUT', '/api/prefs', { prefs: pickSynced(prefs) }); sync.at = r.updatedAt; sync.dirty = false; sync.err = ''; sync.last = Date.now(); saveSync(); if (state.page === 'tercihler') render(false); } catch (e) { syncFail(e); }
+  }
+  // merge: ilk girişte bu cihazdaki favoriler hesaptakilerle birleştirilir
+  async function syncPull(merge = false) {
+    if (!SYNC_URL || !sync.code) return;
+    try {
+      const r = await syncApi('GET', '/api/me');
+      sync.label = r.label; sync.err = '';
+      if (!merge && sync.dirty) { saveSync(); await syncPush(); return; }
+      if (!r.prefs) { saveSync(); await syncPush(); return; }
+      if (merge || r.updatedAt > (sync.at || 0)) {
+        const sp = r.prefs;
+        const next = { ...prefs, ...sp, sports: { ...DEFAULTS.sports, ...(sp.sports || {}) } };
+        if (merge) { next.teams = [...new Set([...(sp.teams || []), ...prefs.teams])]; next.follow = [...new Set([...(sp.follow || []), ...prefs.follow])]; }
+        prefs = next; saveLocal(); sync.at = r.updatedAt; applyTheme();
+        if (merge) { saveSync(); await syncPush(); render(false); return; }
+      }
+      sync.last = Date.now(); saveSync(); render(false);
+    } catch (e) { syncFail(e); }
+  }
+  async function syncLogin(code) {
+    if (!SYNC_URL) { sync.err = 'Giriş yalnızca sitede çalışır: orfegal.github.io/spor-bulteni'; if (state.page === 'tercihler') render(false); return; }
+    const c = fmtCode(code);
+    if (c.replace(/-/g, '').length < 16) { sync.err = 'Kod eksik görünüyor.'; render(false); return; }
+    Object.assign(sync, { code: c, at: 0, dirty: false, err: '', label: '' }); saveSync();
+    await syncPull(true);
+    if (sync.code) toast(`✓ ${sync.label || 'Üye'} olarak giriş yapıldı. Tercihlerin bütün cihazlarında aynı olacak.`, 4000, true);
+  }
+  function syncLogout() { for (const k of Object.keys(sync)) delete sync[k]; saveSync(); render(false); toast('Çıkış yapıldı. Tercihlerin bu cihazda kaldı.', 3500, true); }
   // Favori maç bildirimleri günlüğü: yalnızca bu tarayıcıda, yalnızca bugünün kayıtları
   const LOG_KEY = `${KEY}-olaylar`;
   function loadLog() {
@@ -592,7 +655,17 @@
       const sw = (id, label, on, desc = '') => `<label class="sw"><span>${label}${desc ? `<small>${desc}</small>` : ''}</span><input type="checkbox" data-pref="${id}" ${on ? 'checked' : ''}></label>`;
       const card = (icon, title, body, cls = '') => `<section class="pref${cls}"><h2><span class="pi" aria-hidden="true">${icon}</span>${title}</h2>${body}</section>`;
       const nTxt = `${prefs.teams.length} favori takım, ${prefs.follow.length} ☆ maç`;
-      return `<div><h1>Tercihlerim</h1><p class="pref-lead">Seçimlerin yalnızca bu tarayıcıda saklanır.</p></div>
+      const acct = !SYNC_URL
+        ? `<p class="pref-note">${SITE ? 'Hesap ve cihazlar arası eşitleme yalnızca sitede çalışır: orfegal.github.io/spor-bulteni' : 'Cihazlar arası eşitleme henüz kurulmadı.'}</p>`
+        : sync.code
+          ? `<p class="acct-ok">✓ <b>${esc(sync.label || 'Üye')}</b> olarak bağlısın. Favorilerin, ☆ maçların, sporların ve temaların bütün cihazlarında aynı.</p>
+            <p class="pref-note${sync.err ? ' warn' : ''}">${sync.err ? `⚠ ${esc(sync.err)}` : sync.dirty ? 'Gönderiliyor…' : sync.last ? `Son eşitleme ${esc(hm.format(new Date(sync.last)))}` : 'Eşitleniyor…'}</p>
+            <div class="acct-btns"><button class="btn" type="button" data-sync="now">Şimdi eşitle</button><button class="btn" type="button" data-sync="out">Çıkış</button></div>`
+          : `<p>Üye kodunu bir kez gir; favorilerin, ☆ maçların, sporların ve temaların bütün cihazlarında aynı olsun.</p>
+            <div class="acct-in"><input class="search" id="acct-code" type="text" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="Üye kodu (ör. ABCDE-FGHJK-…)" aria-label="Üye kodu"><button class="btn" type="button" data-sync="in">Giriş</button></div>
+            ${sync.err ? `<p class="pref-note warn">⚠ ${esc(sync.err)}</p>` : ''}<p class="pref-note">Kodunu yöneticiden al. Ad, e-posta ya da telefon istenmez.</p>`;
+      return `<div><h1>Tercihlerim</h1><p class="pref-lead">${sync.code && SYNC_URL ? 'Seçimlerin hesabına kaydedilir.' : 'Seçimlerin yalnızca bu tarayıcıda saklanır.'}</p></div>
+        ${card('👤', 'Hesabım', acct, ' pref-acct')}
         ${card('⭐', 'Favori takımlar', `<p>Favori takımların maçları her yerde önce gelir; bildirim ve özet onlara göre çalışır.</p>
           <input class="search" id="team-q" type="search" placeholder="Takım ara (ör. Galatasaray)" value="${esc(state.teamQuery)}" autocomplete="off">
           <div id="team-chips">${teamChips()}</div>`, ' pref-teams')}
@@ -1105,6 +1178,12 @@
       try { navigator.clipboard.writeText(txt).then(() => done(true), fallback); } catch { fallback(); }
       return;
     }
+    const sy = e.target.closest('[data-sync]');
+    if (sy) {
+      const a = sy.dataset.sync;
+      if (a === 'in') syncLogin(($('acct-code') || {}).value || ''); else if (a === 'out') syncLogout(); else syncPull();
+      return;
+    }
     const go = e.target.closest('[data-goto]');
     if (go) { const m = allMatches().find((x) => x.id === go.dataset.goto); if (m) goTo(m); return; }
     const nt = e.target.closest('[data-note]');
@@ -1165,6 +1244,7 @@
     const k = e.target.dataset && e.target.dataset.acc; if (k == null) return;
     if (e.target.open) state.acc.add(k); else state.acc.delete(k);
   }, true);
+  document.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.id === 'acct-code') syncLogin(e.target.value); });
   document.addEventListener('input', (e) => {
     if (e.target.id === 'team-q') { state.teamQuery = e.target.value; $('team-chips').innerHTML = teamChips(); }
   });
@@ -1172,6 +1252,8 @@
   window.addEventListener('hashchange', route);
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden && state.data && Date.now() - Date.parse(state.data.generatedAt) > (state.data.refreshInSec || 300) * 1000) load();
+    // Başka cihazda yapılan değişiklikler sekmeye dönülünce alınır (en sık dakikada bir)
+    if (!document.hidden && sync.code && Date.now() - (sync.last || 0) > 60e3) syncPull();
   });
   // Geri sayımları her 30 sn'de bir güncelle
   setInterval(() => document.querySelectorAll('.cd[data-start]').forEach((el) => { el.textContent = countdown(el.dataset.start); }), 30e3);
@@ -1186,6 +1268,10 @@
   setInterval(tick, 1000);
 
   $('today').textContent = longDate.format(new Date());
+  // Kişisel giriş bağlantısı (…/#giris=KOD): kod adres çubuğundan silinir, Tercihlerim açılır
+  const gm = /^#giris=([0-9A-Za-z-]{16,40})$/.exec(location.hash);
+  if (gm) { history.replaceState(null, '', `${location.pathname}${location.search}#tercihler`); syncLogin(gm[1]); }
   route();
   load();
+  if (!gm) syncPull();
 })();

@@ -1,0 +1,12 @@
+{
+  "name": "spor-bulteni-sync",
+  "private": true,
+  "description": "Spor Bülteni senkron sunucusu (Cloudflare Worker + D1)",
+  "scripts": {
+    "dev": "wrangler dev --local",
+    "deploy": "wrangler deploy"
+  },
+  "devDependencies": {
+    "wrangler": "4.176.0"
+  }
+}

@@ -191,3 +191,22 @@ Settings → Pages → Source = **Deploy from a branch**, Branch = **main**, Fol
 
 Herhangi bir Node.js barındırma hizmetinde (VPS, Render, Railway, Fly.io vb.) `npm start` ile çalışır; `PORT` ortam değişkeni desteklenir.
 Ters proxy (nginx vb.) arkasında `/api/bulletin` için ek önbellek gerekmez; sunucu kaynak isteklerini zaten sınırlar.
+
+## Üye hesabı ve cihazlar arası eşitleme (isteğe bağlı)
+
+Tercihler (favori takımlar, takip edilen maçlar, sporlar, tema, bildirim ayarı) üye koduyla
+tüm cihazlarda aynı kalır. Kişisel veri tutulmaz: sunucuda yalnızca kodun SHA-256 özeti,
+"Üye NN" etiketi ve tercih JSON'u durur.
+
+- Sunucu: `worker/` (Cloudflare Worker + D1). Uçlar: `GET /api/me`, `PUT /api/prefs`
+  (`Authorization: Bearer <kod>`), yalnızca `orfegal.github.io` kaynağına CORS izni.
+- Kurulum: Cloudflare hesabı + API anahtarı (Workers Scripts: Edit, D1: Edit), GitHub
+  secret'ları `CLOUDFLARE_API_TOKEN` ve `CLOUDFLARE_ACCOUNT_ID`. Ardından **Senkron sunucusu**
+  iş akışı veritabanını kurar, Worker'ı yayınlar ve adresi `worker/url.txt`'ye yazar; site
+  bir sonraki derlemede bu adresi kullanmaya başlar. Secret yoksa iş akışı yalnızca uyarı verir.
+- Üye kodları: `uye-kodlari.txt` (depoya girmez). Her üyeye yalnızca kendi
+  `…/#giris=KOD` bağlantısı gönderilir.
+- Yeni üye: `node worker/uyeler.js ekle 3` · kod iptali: `node worker/uyeler.js iptal "Üye 05"`
+  (her ikisi `worker/migrations/` altına SQL yazar; depoya gönderilince uygulanır).
+- Çakışma kuralı: son yazan kazanır; ilk girişte yerel ve sunucudaki takımlar birleştirilir.
+- Claude artifact anlık görüntüsünde eşitleme kapalıdır (dış sunucuya erişemez).

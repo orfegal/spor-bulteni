@@ -1,0 +1,12 @@
+# Spor Bülteni senkron sunucusu. Kurulumu .github/workflows/sync-worker.yml yapar:
+# D1 veritabanını bulur ya da oluşturur, aşağıdaki database_id'yi doldurur, şemayı uygular ve yayınlar.
+name = "spor-bulteni-sync"
+main = "src/index.js"
+compatibility_date = "2025-06-01"
+workers_dev = true
+
+[[d1_databases]]
+binding = "DB"
+database_name = "spor-bulteni"
+database_id = "00000000-0000-0000-0000-000000000000"
+migrations_dir = "migrations"

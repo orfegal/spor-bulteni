@@ -19,6 +19,9 @@ buildBulletin(new Date(), { prevDaily }).then((data) => {
     process.exit(1);
   }
   fs.mkdirSync(out, { recursive: true });
+  // Senkron sunucusunun adresi: kurulum iş akışı (sync-worker.yml) yayınladıktan sonra worker/url.txt'ye yazar
+  let syncUrl = '';
+  try { const u = fs.readFileSync(path.join(root, 'worker', 'url.txt'), 'utf8').trim(); if (/^https:\/\/[a-z0-9.-]+\.workers\.dev$/i.test(u)) syncUrl = u; } catch { /* henüz kurulmadı */ }
   const html = fs.readFileSync(path.join(root, 'public', 'index.html'), 'utf8')
     .replace('<html lang="tr"', '<html lang="tr" data-src="data.json"')
     .replace('href="/styles.css"', 'href="styles.css"')
@@ -26,8 +29,8 @@ buildBulletin(new Date(), { prevDaily }).then((data) => {
     // Güvenlik: GitHub Pages HTTP başlığı ayarlamaya izin vermediği için politika meta etiketleriyle verilir.
     // Yalnızca sitenin kendi dosyaları yüklenebilir; satır içi/harici betik, form gönderimi, eklenti ve <base> değişikliği engellenir.
     .replace('<meta charset="utf-8">', `<meta charset="utf-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src 'self' https://site.api.espn.com https://api-live.euroleague.net; base-uri 'none'; form-action 'none'; object-src 'none'; upgrade-insecure-requests">
-  <meta name="referrer" content="strict-origin-when-cross-origin">`);
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src 'self' https://site.api.espn.com https://api-live.euroleague.net${syncUrl ? ` ${syncUrl}` : ''}; base-uri 'none'; form-action 'none'; object-src 'none'; upgrade-insecure-requests">
+  <meta name="referrer" content="strict-origin-when-cross-origin">${syncUrl ? `\n  <meta name="sync-url" content="${syncUrl}">` : ''}`);
   fs.writeFileSync(path.join(out, 'index.html'), html);
   for (const f of ['app.js', 'styles.css', 'og.png', 'sw.js']) fs.copyFileSync(path.join(root, 'public', f), path.join(out, f));
   fs.mkdirSync(path.join(out, 'fonts'), { recursive: true });

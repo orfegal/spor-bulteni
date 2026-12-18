@@ -674,3 +674,12 @@ h3 .ico { font-size: 15px; }
 .oz-ar { font-style: normal; color: var(--muted); }
 .row.flash { animation: flash 2.2s ease; }
 @keyframes flash { 0%, 40% { background: rgba(var(--star-rgb), .18); } 100% { background: transparent; } }
+
+.acct-in { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 8px; }
+.acct-in .search { flex: 1 1 220px; margin: 0; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: .04em; text-transform: uppercase; }
+.acct-in .btn { margin: 0; }
+.acct-ok { margin: 0 0 4px; }
+.acct-btns { display: flex; gap: 6px; flex-wrap: wrap; }
+.pref-note.warn { color: var(--live); }
+.pref-note { margin: 6px 0 0; color: var(--muted); font-size: 13.5px; }
+.acct-in .search::placeholder { text-transform: none; letter-spacing: normal; font-family: var(--body); }

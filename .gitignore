@@ -4,3 +4,8 @@ dist/
 *.png
 !public/og.png
 !docs/og.png
+
+# Üye davet kodları: yalnızca yöneticide kalır
+uye-kodlari.txt
+worker/node_modules/
+worker/.wrangler/
