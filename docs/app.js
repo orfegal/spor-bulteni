@@ -142,8 +142,18 @@
       <span class="s">${score}</span>
       <button class="follow" type="button" data-follow="${esc(m.id)}" aria-pressed="${fl}" aria-label="${fl ? 'Takibi ve bildirimi kapat' : 'Maçı takip et, bildirim kur'}" title="${fl ? 'Takibi ve bildirimi kapat' : 'Takip et · bildirim kur'}">${fl ? '★' : '☆'}</button>
       ${d ? `<span class="d">${esc(d)}</span>` : ''}
-      ${canOpen && state.notes.has(m.id) ? `<div class="mnote">${venueHtml(m)}${noteBody(m, noteLines(m))}${statsHtml(m)}${detailHtml(m)}</div>` : ''}
+      ${canOpen && state.notes.has(m.id) ? `<div class="mnote">${goalsHtml(m)}${venueHtml(m)}${noteBody(m, noteLines(m))}${statsHtml(m)}${detailHtml(m)}</div>` : ''}
     </div>`;
+  }
+  // Goller: kim, kaçıncı dakikada (ESPN maç akışı; yoksa skor tablosundaki gol listesi)
+  function goalsHtml(m) {
+    if (!m || m.kind !== 'versus' || m.status === 'pre' || !isFoot(m)) return '';
+    const ev = (m.events || []).filter((e) => e.t === 'gol' || e.t === 'pen' || e.t === 'kk');
+    let items = ev.map((e) => `<li><span class="gl-m">${esc(e.min)}</span><span>⚽ ${e.p ? esc(e.p) : 'Gol'}${e.t === 'pen' ? ' (penaltı)' : e.t === 'kk' ? ' (kendi kalesine)' : ''} <small>${esc(e.side === 'h' ? m.home.name : m.away.name)}</small></span></li>`);
+    if (!items.length && m.facts && m.facts.goals.length) items = m.facts.goals.map((g) => `<li><span>⚽ ${esc(g)}</span></li>`);
+    const total = Number(m.home.score) + Number(m.away.score);
+    if (!items.length) return m.status === 'post' && total === 0 ? '<div class="gl"><div class="evs-h">Goller</div><p>Gol yok.</p></div>' : '';
+    return `<div class="gl"><div class="evs-h">Goller</div><ul>${items.join('')}</ul></div>`;
   }
   // Stadyum (ESPN verisindeki ad, olduğu gibi)
   const venueHtml = (m) => (m && m.venue ? `<p class="vn">📍 <b>Stadyum:</b> ${esc(m.venue)}</p>` : '');
@@ -219,7 +229,7 @@
   // Başlık, haberin kaynağındaki asıl sayfaya gider (yalnızca https bağlantılar; yeni sekmede)
   const newsHref = (n) => (/^https:\/\//.test(n.link || '') ? n.link : '');
   const newsTitle = (n) => (newsHref(n) ? `<a href="${esc(newsHref(n))}" target="_blank" rel="noopener noreferrer">${esc(n.title)}</a>` : esc(n.title));
-  const newsSrc = (n) => `${esc(n.source)}${(n.alsoIn || []).length ? ` (+${n.alsoIn.length} kaynak)` : ''} · ${ago(n.published)}${newsHref(n) ? ` · <a href="${esc(newsHref(n))}" target="_blank" rel="noopener noreferrer">Habere git ↗</a>` : ''}`;
+  const newsSrc = (n) => `${esc(n.source)}${(n.alsoIn || []).length ? ` (+${n.alsoIn.length} kaynak)` : ''} · ${ago(n.published)}`;
   function newsList(items) {
     return `<ol class="news">${items.map((n) => `<li>
       <h4>${newsTitle(n)}</h4>
@@ -229,6 +239,7 @@
   }
 
   // ================= Sayfalar =================
+  const isTrTitle = (t) => /[çğıöşüÇĞİÖŞÜ]/.test(t || '');
   function buzzCards(d, filter, n) {
     const byId = new Map(allMatches().map((m) => [m.id, m]));
     const list = (d.buzz || []).map((b) => ({ ...b, m: byId.get(b.id) })).filter((b) => b.m && filter(b.m)).slice(0, n);
@@ -242,7 +253,8 @@
         <div class="bz-top"><span>${comp(m)}</span><span>${st}</span></div>
         <div class="bz-teams"><span>${esc(m.home.name)} – ${esc(m.away.name)}</span>${sc}</div>
         <div class="meter" aria-hidden="true"><i data-w="${Math.round((b.score / max) * 100)}"></i></div>
-        <div class="bz-cnt">${b.mentions} haber</div>
+        <div class="bz-cnt">${b.mentions} haberde geçti${b.refs && b.refs.length ? ' · neden konuşuluyor:' : ''}</div>
+        ${b.refs && b.refs.length ? `<ul class="bz-why">${[...b.refs].sort((x, y) => isTrTitle(y.title) - isTrTitle(x.title)).slice(0, 2).map((r) => `<li>${/^https:\/\//.test(r.link || '') ? `<a href="${esc(r.link)}" target="_blank" rel="noopener noreferrer">${esc(r.title)}</a>` : esc(r.title)} <small>${esc(r.source)} · ${ago(r.published)}</small></li>`).join('')}</ul>` : ''}
         ${m.note ? `<div class="bz-note">${noteBody(m, m.note.filter((x) => !/haberde geçti/.test(x)))}</div>` : ''}
       </article>`;
     }).join('')}</div>`;
@@ -272,7 +284,7 @@
     else if (m && m.status === 'postponed') st = 'Ertelendi';
     const fl = isFollowed(it);
     const op = state.notes.has(it.id); const mm = m || it;
-    const more = op ? `<div class="mnote yc-more">${venueHtml(mm)}${statsHtml(mm)}${detailHtml(mm)}${venueHtml(mm) || statsHtml(mm) || detailHtml(mm) ? '' : '<p class="muted">Bu maç için ek ayrıntı yok.</p>'}</div>` : '';
+    const more = op ? `<div class="mnote yc-more">${goalsHtml(mm)}${venueHtml(mm)}${statsHtml(mm)}${detailHtml(mm)}${venueHtml(mm) || statsHtml(mm) || detailHtml(mm) ? '' : '<p class="muted">Bu maç için ek ayrıntı yok.</p>'}</div>` : '';
     return `<article class="yc${isFav(it) || fl ? ' fav' : ''}" data-id="${esc(it.id)}">
       <div class="bz-top"><span>${comp(it)}</span><span>${st}</span></div>
       <div class="yc-teams"><button class="mt" type="button" data-note="${esc(it.id)}" aria-expanded="${op}" title="Ayrıntılar">${esc(it.home.name)} – ${esc(it.away.name)} <i class="yc-ar" aria-hidden="true">${op ? '▴' : '▾'}</i></button>

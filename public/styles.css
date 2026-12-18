@@ -648,3 +648,13 @@ h3 .ico { font-size: 15px; }
 .uefa-c { margin-top: 18px; }
 .uefa-h { display: flex; align-items: center; gap: 8px; font: 700 18px/1.2 var(--display); color: var(--text); margin: 0 0 4px; }
 .uefa-c section h3 { font-size: 13px; color: var(--muted); }
+
+.bz-why { list-style: none; margin: 6px 0 0; padding: 0; font-size: 13.5px; }
+.bz-why li { padding: 4px 0 4px 12px; border-left: 2px solid var(--line3); margin-bottom: 4px; color: var(--text2); }
+.bz-why a { color: var(--text); } .bz-why a:hover { text-decoration: underline; }
+.bz-why small { display: block; color: var(--faint); font-size: 12px; }
+.gl { margin-bottom: 10px; }
+.gl ul { list-style: none; margin: 4px 0 0; padding: 0; }
+.gl li { display: flex; gap: 10px; padding: 3px 0; }
+.gl-m { min-width: 44px; font-variant-numeric: tabular-nums; color: var(--star); font-weight: 600; }
+.gl small { color: var(--muted); }
