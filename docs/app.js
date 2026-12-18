@@ -28,6 +28,7 @@
   const dayF = f({ year: 'numeric', month: '2-digit', day: '2-digit' });
   const wdF = f({ weekday: 'short' });
   const dmF = f({ day: 'numeric', month: 'short' });
+  const dmLong = f({ day: 'numeric', month: 'long' });
   const wdDay = (d) => `${wdF.format(d)} ${dmF.format(d)}`;
   const longDate = f({ weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
   const ts = (m) => Date.parse(m.start);
@@ -42,7 +43,8 @@
     if (k === dayF.format(now - 864e5)) return `Dün ${hm.format(d)}`;
     if (k === dayF.format(now + 864e5)) return `Yarın ${hm.format(d)}`;
     if (d.getTime() > now && d.getTime() - now < 7 * 864e5) return `${wdF.format(d)} ${hm.format(d)}`;
-    return f({ day: 'numeric', month: 'short' }).format(d);
+    // 7 günden ileri maçlarda saat de yazılır (ör. 19 Oca 20:45)
+    return d.getTime() > now ? `${dmF.format(d)} ${hm.format(d)}` : dmF.format(d);
   }
   function ago(ms) { const m = Math.round((Date.now() - ms) / 6e4); return m < 60 ? `${Math.max(m, 1)} dk önce` : `${Math.floor(m / 60)} sa önce`; }
   function countdown(iso) {
@@ -92,7 +94,7 @@
   const state = { data: null, page: 'ana', tab: {}, open: new Set(), timer: null, busy: false, prevScores: new Map(), changed: new Set(), teamQuery: '', notes: new Set(), acc: new Set() };
 
   // ================= Veri yardımcıları =================
-  const allMatches = () => (state.data ? [...state.data.matches.live, ...state.data.matches.upcoming, ...state.data.matches.results, ...(state.data.matches.later || []), ...(state.data.matches.earlier || [])] : []);
+  const allMatches = () => (state.data ? [...state.data.matches.live, ...state.data.matches.upcoming, ...state.data.matches.results, ...(state.data.matches.later || []), ...(state.data.matches.earlier || []), ...(state.data.matches.uefaNext || [])] : []);
   const sportOn = (s) => s === 'football' || prefs.sports[s] !== false;
   const isFav = (m) => m.kind === 'versus' && (prefs.teams.includes(m.home.fullName) || prefs.teams.includes(m.away.fullName));
   const isFollowed = (m) => prefs.follow.includes(m.id);
@@ -103,8 +105,9 @@
   // Maç dakikası (38', 45'+2') gösterilmez; yalnızca "CANLI" ve dakika dışı durumlar (İY, set, uzun not) yazılır
   const MIN_RE = /^\d+'?(\s*\+\s*\d+'?)?$/;
   const liveSt = (m) => (m.statusText && m.statusText !== 'Canlı' && !MIN_RE.test(m.statusText.trim()) ? m.statusText : '');
-  function row(m, { detail = false, countdownOn = false } = {}) {
-    let t = esc(when(m.start)); let cls = 't'; let longSt = '';
+  function row(m, { detail = false, countdownOn = false, timeOnly = false } = {}) {
+    // timeOnly: gün başlığının altındaki satırlarda yalnızca başlama saati
+    let t = esc(timeOnly && m.status === 'pre' ? hm.format(new Date(m.start)) : when(m.start)); let cls = 't'; let longSt = '';
     if (m.status === 'live') {
       // Sol sütun dar: yalnızca kısa durum (67', İY, 1. set) orada; uzun durum takımların altına yazılır
       const stx = liveSt(m);
@@ -189,10 +192,11 @@
   }
   const byDay = (m) => !state.tab.gun || state.tab.gun === 'all' || dayKey(m) === state.tab.gun;
   // Futbol sekmeleri: Tümü / ★ Takımlarım / Türkiye / ligler (öncelik sırasıyla)
-  function leagueKeys(list) {
+  function leagueKeys(list, uefaTab = false) {
     const keys = [['all', 'Tümü']];
     if (list.some((m) => isFav(m) || isFollowed(m))) keys.push(['fav', '★ Takımlarım']);
     if (list.some((m) => m.turkish)) keys.push(['turkey', 'Türkiye']);
+    if (uefaTab) keys.push(['uefa', '🇪🇺 UEFA']);
     const comps = new Map();
     for (const m of list) { const c = comps.get(m.competition) || { t: 0, n: 0 }; c.t = Math.max(c.t, m.tier || 0); c.n++; comps.set(m.competition, c); }
     [...comps.entries()].sort((a, b) => b[1].t - a[1].t).forEach(([c, v]) => keys.push([`c:${c}`, shortComp(c), String(v.n)]));
@@ -204,7 +208,7 @@
     for (const [s, l] of Object.entries(OTHER)) if (sportOn(s) && (extra.has(s) || list.some((m) => m.sport === s))) keys.push([s, `${ICON[s] || ''} ${l}`.trim()]);
     return keys;
   }
-  const byTab = (t) => (m) => t === 'all' || (t === 'fav' ? isFav(m) || isFollowed(m) : t === 'turkey' ? m.turkish
+  const byTab = (t) => (m) => t === 'all' || (t === 'fav' ? isFav(m) || isFollowed(m) : t === 'turkey' ? m.turkish : t === 'uefa' ? !!m.uefa
     : t.startsWith('c:') ? m.competition === t.slice(2) : m.sport === t);
   // Tüm haberler (öne çıkanlar + diğerleri) puana göre
   // Sayfalarda yalnızca Türkçe haberler gösterilir; İngilizce kaynaklar yalnızca gündem sayımında kullanılır.
@@ -393,6 +397,28 @@
     </div>`;
   }
 
+  // UEFA sekmesi: önümüzdeki 7 günün UEFA maçları, ardından her turnuvanın sıradaki maç günü (ESPN fikstürü)
+  function uefaView(week, next) {
+    const today = trYmd(Date.now()); const tom = trYmd(Date.now() + 864e5);
+    const dl = (m) => { const k = dayKey(m); const dt = new Date(m.start); return k === today ? 'Bugün' : k === tom ? 'Yarın' : `${wdF.format(dt)} ${dmLong.format(dt)}`; };
+    const byDays = (items) => {
+      const days = new Map();
+      for (const m of [...items].sort((a, b) => ts(a) - ts(b))) { const k = dayKey(m); if (!days.has(k)) days.set(k, []); days.get(k).push(m); }
+      return [...days.values()].map((ms) => `<section><h3>${esc(dl(ms[0]))}</h3>${ms.map((m) => row(m, { timeOnly: true })).join('')}</section>`).join('');
+    };
+    const comps = new Map();
+    for (const m of next) { if (!comps.has(m.competition)) comps.set(m.competition, []); comps.get(m.competition).push(m); }
+    const order = [...comps.entries()].sort((a, b) => (b[1].some((m) => m.turkish) - a[1].some((m) => m.turkish)) || (b[1][0].tier || 0) - (a[1][0].tier || 0));
+    const trN = next.filter((m) => m.turkish).length;
+    let h = `<div><h2>UEFA · bu hafta <small class="h2-sub">${week.length} maç · <button type="button" class="lnk" data-tab="maclar:all">Tüm ligler</button></small></h2>${week.length ? byDays(week) : '<p class="hint">Önümüzdeki 7 günde UEFA maçı yok.</p>'}</div>`;
+    if (order.length) {
+      h += `<div><h2>Sıradaki UEFA maçları${trN ? ` <small class="h2-sub">🇹🇷 ${trN} Türk takımı maçı</small>` : ''}</h2>`;
+      h += order.map(([c, ms]) => `<section class="uefa-c"><h3 class="uefa-h">${comp(ms[0])}</h3>${byDays(ms)}</section>`).join('');
+      h += '</div>';
+    }
+    return h;
+  }
+
   const PAGE = {
     ana(d) {
       const all = allMatches();
@@ -410,6 +436,10 @@
         : '<p class="hint">Favori yok. ☆ ile ekle.</p>'}</div>`;
       // Sıradaki maçlar burada yalnızca başlık: tıklayınca Maçlar sayfasına gider
       h += `<a class="teaser" href="#maclar"><span><b>Sıradaki Maçlar</b>${soonAll.length ? `${soonAll.length} futbol maçı · 7 gün` : 'Fikstür ve saatler'}</span><i aria-hidden="true">→</i></a>`;
+      // UEFA kartı: sıradaki UEFA maçı (önce Türk takımı); tıklayınca Maçlar'da UEFA sekmesi açılır
+      const uAll = [...soonAll.filter((m) => m.uefa), ...(d.matches.uefaNext || []).filter((m) => m.status === 'pre')].sort((a, b) => ts(a) - ts(b));
+      const uPick = uAll.find((m) => m.turkish) || uAll[0];
+      if (uPick) h += `<a class="teaser" href="#maclar" data-tab="maclar:uefa"><span><b>🇪🇺 UEFA</b>Sıradaki: ${esc(dmLong.format(new Date(uPick.start)))} · ${esc(uPick.home.name)} – ${esc(uPick.away.name)} <small>(${esc(uPick.competition)})</small></span><i aria-hidden="true">→</i></a>`;
       // Gündem burada yalnızca başlık: tıklayınca Gündem sayfasına gider
       const nN = allNews(d).length;
       h += `<a class="teaser" href="#haberler"><span><b>Gündem</b>${nN ? `${nN} güncel haber · tüm sporlar` : 'Haberler ve öne çıkan maçlar'}</span><i aria-hidden="true">→</i></a>`;
@@ -431,10 +461,12 @@
     },
     maclar(d) {
       const all = upcomingFoot(d);
-      // Lig sekmeleri önümüzdeki 7 günün tüm liglerini içerir
-      const t = tabs('maclar', leagueKeys(all), 'scroll');
+      const uNext = (d.matches.uefaNext || []).filter((m) => m.status === 'pre');
+      // Lig sekmeleri önümüzdeki 7 günün tüm liglerini içerir; UEFA sekmesi maç olmasa da sıradaki maç günü için durur
+      const t = tabs('maclar', leagueKeys(all, all.some((m) => m.uefa) || uNext.length > 0), 'scroll');
       const tb = state.tab.maclar;
       const head = (dt) => `<div class="ph"><h1>Maçlar</h1><span class="ph-n">${all.length} maç · 7 gün · saatler TSİ</span></div>${fbar([['Gün', dt], ['Lig', t]])}`;
+      if (tb === 'uefa') return `<div>${head('')}</div>${uefaView(all.filter((m) => m.uefa), uNext)}`;
       if (tb.startsWith('c:')) {
         // Bir lig seçilince o ligin bütün maçları gün gün gösterilir (gün seçiminden bağımsız)
         const items = all.filter(byTab(tb)).sort((a, b) => ts(a) - ts(b));

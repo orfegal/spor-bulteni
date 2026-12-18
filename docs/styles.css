@@ -643,3 +643,8 @@ h3 .ico { font-size: 15px; }
 .yc-ar { font-style: normal; font-size: 14px; color: var(--muted); vertical-align: middle; }
 .yc-teams .mt:hover .yc-ar { color: var(--star); }
 .yc-more { margin-top: 10px; }
+
+.teaser small { color: var(--faint); font-size: 12.5px; }
+.uefa-c { margin-top: 18px; }
+.uefa-h { display: flex; align-items: center; gap: 8px; font: 700 18px/1.2 var(--display); color: var(--text); margin: 0 0 4px; }
+.uefa-c section h3 { font-size: 13px; color: var(--muted); }
