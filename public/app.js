@@ -180,9 +180,8 @@
     const now = Date.now(); const today = trYmd(now); const tom = trYmd(now + 864e5);
     const first = new Map();
     for (const m of [...list].sort((a, b) => ts(a) - ts(b))) if (!first.has(dayKey(m))) first.set(dayKey(m), m);
-    const cnt = (k) => list.filter((m) => dayKey(m) === k).length;
-    const keys = [...first.keys()].sort().map((k) => { const dt = new Date(first.get(k).start); return [k, k === today ? 'Bugün' : k === tom ? 'Yarın' : wdF.format(dt), `${dmF.format(dt)} · ${cnt(k)}`]; });
-    if (withAll && keys.length > 1) keys.push(['all', 'Tümü', `7 gün · ${list.length}`]);
+    const keys = [...first.keys()].sort().map((k) => { const dt = new Date(first.get(k).start); return [k, k === today ? 'Bugün' : k === tom ? 'Yarın' : wdF.format(dt), dmF.format(dt)]; });
+    if (withAll && keys.length > 1) keys.push(['all', 'Tümü', '7 gün']);
     if (keys.length && !keys.some(([k]) => k === state.tab.gun)) state.tab.gun = keys[0][0];
     return keys.length > 1 ? tabs('gun', keys, 'days') : '';
   }
@@ -447,14 +446,15 @@
       const m = d.matches;
       const all = [...(m.earlier || []), ...m.results, ...m.live, ...m.upcoming, ...(m.later || [])].filter(isFoot)
         .filter((x, i, a) => a.findIndex((y) => y.id === x.id) === i);
-      const today = trYmd(Date.now()); const yday = trYmd(Date.now() - 864e5); const tom = trYmd(Date.now() + 864e5);
+      const today = trYmd(Date.now());
       const lo = trYmd(Date.now() - 7 * 864e5); const hi = trYmd(Date.now() + 7 * 864e5);
       const inRange = all.filter((x) => dayKey(x) >= lo && dayKey(x) <= hi);
-      const first = new Map();
-      for (const x of [...inRange].sort((a, b) => ts(a) - ts(b))) if (!first.has(dayKey(x))) first.set(dayKey(x), x);
-      if (!first.has(today)) first.set(today, null);
-      const label = (k) => (k === today ? 'Bugün' : k === yday ? 'Dün' : k === tom ? 'Yarın' : wdF.format(new Date(first.get(k).start)));
-      const keys = [...first.keys()].sort().map((k) => { const n = inRange.filter((x) => dayKey(x) === k).length; return [k, label(k), `${first.get(k) ? dmF.format(new Date(first.get(k).start)) : dmF.format(new Date())} · ${n}`]; });
+      // Maç olmasa da her gün ayrı sekme: 7 gün önce … Bugün … 7 gün sonra (15 gün)
+      const keys = [];
+      for (let i = -7; i <= 7; i++) {
+        const dt = new Date(Date.now() + i * 864e5); const k = trYmd(dt.getTime());
+        keys.push([k, i === 0 ? 'Bugün' : i === -1 ? 'Dün' : i === 1 ? 'Yarın' : wdF.format(dt), dmF.format(dt)]);
+      }
       // Varsayılan gün: bugün biten maç varsa bugün, yoksa en yakın geçmiş gün
       if (!state.tab.sgun || !keys.some(([k]) => k === state.tab.sgun)) {
         const done = (k) => inRange.some((x) => dayKey(x) === k && x.status === 'post');
