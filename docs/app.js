@@ -168,7 +168,7 @@
       g.items.sort((a, b) => (b.status === 'live') - (a.status === 'live') || (isFav(b) || isFollowed(b)) - (isFav(a) || isFollowed(a))
         || (key === 'res' ? ts(b) - ts(a) : ts(a) - ts(b)));
       const k = `${key}|${g.name}`;
-      const shown = state.open.has(k) || opts.full ? g.items : g.items.slice(0, PER_LEAGUE);
+      const shown = state.open.has(k) || opts.full || g.items.slice(PER_LEAGUE).some((x) => x.id === state.focusId) ? g.items : g.items.slice(0, PER_LEAGUE);
       const rest = g.items.length - shown.length;
       // Lig başlığına tıklanınca o ligin tüm maçları açılır (opts.page verilen sayfalarda)
       const h = opts.page ? `<button type="button" class="h3-link" data-tab="${opts.page}:${esc(`c:${g.name}`)}" title="Bu ligin tüm maçları">${comp(g.items[0])}<span class="h3-go" aria-hidden="true">›</span></button>` : comp(g.items[0]);
@@ -180,11 +180,13 @@
   function tabs(page, keys, cls = '') {
     const cur = state.tab[page] && keys.some(([k]) => k === state.tab[page]) ? state.tab[page] : 'all';
     state.tab[page] = cur;
-    return `<div class="tabs${cls ? ` ${cls}` : ''}" role="group" aria-label="Filtre">${keys.map(([k, l, sub]) => `<button type="button" data-tab="${page}:${esc(k)}" aria-pressed="${cur === k}"${sub != null ? ` title="${esc(`${l} · ${sub}`)}"` : ''}>${esc(l)}${sub != null && sub !== '' ? `<small>${esc(sub)}</small>` : ''}</button>`).join('')}</div>`;
+    return `<div class="tabs${cls ? ` ${cls}` : ''}" role="group" aria-label="Filtre">${keys.map(([k, l, sub, attr = '']) => `<button type="button" data-tab="${page}:${esc(k)}" aria-pressed="${cur === k}"${attr}${sub != null ? ` title="${esc(`${l} · ${sub}`)}"` : ''}>${esc(l)}${sub != null && sub !== '' ? `<small>${esc(sub)}</small>` : ''}</button>`).join('')}</div>`;
   }
   // Maçlar sayfası filtre çubuğu: başlıklı, tek satırda kayan sıralar
   const fbar = (rows) => { const r = rows.filter(([, h]) => h); return r.length ? `<div class="fbar">${r.map(([l, h]) => `<div class="fl"><span class="fl-l">${l}</span>${h}</div>`).join('')}</div>` : ''; };
-  const shortComp = (c) => c.replace(/^(Türkiye|İngiltere|İspanya|İtalya|Almanya|Fransa|Hollanda|Portekiz|Belçika|İskoçya)\s+/, '');
+  // Sekmede ülke adı yalnızca karışma olmayan liglerde atılır (ör. "Pro Lig" hem Belçika hem Suudi Arabistan olabilir)
+  const SHORT_OK = new Set(['Türkiye Süper Lig', 'Türkiye 1. Lig', 'İngiltere Premier Lig', 'İspanya La Liga', 'Almanya Bundesliga', 'İtalya Serie A', 'Fransa Ligue 1', 'Hollanda Eredivisie', 'İngiltere Championship', 'Almanya 2. Bundesliga', 'İtalya Serie B', 'İspanya LaLiga 2', 'İskoçya Premiership']);
+  const shortComp = (c) => (SHORT_OK.has(c) ? c.replace(/^\S+\s+/, '') : c);
   // Gün sekmeleri (Bugün, Yarın, Cmt 20 …): yaklaşan futbol maçları için; seçim Ana ve Maçlar'da ortaktır
   const dayKey = (m) => trYmd(ts(m));
   function upcomingFoot(d) {
@@ -202,7 +204,7 @@
   }
   const byDay = (m) => !state.tab.gun || state.tab.gun === 'all' || dayKey(m) === state.tab.gun;
   // Futbol sekmeleri: Tümü / ★ Takımlarım / Türkiye / ligler (öncelik sırasıyla)
-  function leagueKeys(list, uefaTab = false) {
+  function leagueKeys(list, uefaTab = false, allLeagues = null) {
     const keys = [['all', 'Tümü']];
     if (list.some((m) => isFav(m) || isFollowed(m))) keys.push(['fav', '★ Takımlarım']);
     if (list.some((m) => m.turkish)) keys.push(['turkey', 'Türkiye']);
@@ -210,6 +212,11 @@
     const comps = new Map();
     for (const m of list) { const c = comps.get(m.competition) || { t: 0, n: 0 }; c.t = Math.max(c.t, m.tier || 0); c.n++; comps.set(m.competition, c); }
     [...comps.entries()].sort((a, b) => b[1].t - a[1].t).forEach(([c, v]) => keys.push([`c:${c}`, shortComp(c), String(v.n)]));
+    // Bu hafta maçı olmayan ligler de sekme olarak durur; tıklanınca sıradaki maç tarihi kısa uyarı olarak çıkar
+    if (allLeagues) for (const l of [...allLeagues].sort((a, b) => b.tier - a.tier)) {
+      if (comps.has(l.name)) continue;
+      keys.push([`c:${l.name}`, shortComp(l.name), null, ` class="t-empty" data-next="${esc(l.next || '')}" data-lname="${esc(l.name)}"`]);
+    }
     return keys;
   }
   function sportKeys(list, extra = new Set()) {
@@ -388,12 +395,23 @@
     return on ? '<a class="oz-live" href="#canli" aria-label="Canlı maçlara git"><span class="ldot" aria-hidden="true"></span>CANLI<i aria-hidden="true">→</i></a>' : '';
   }
 
+  // Bir maçın gösterildiği sayfa: futbolda başlamamış maç Maçlar'da, canlı/biten maç Sonuçlar'da; diğer branşlar Diğer Sporlar'da
+  const goPage = (m) => (!isFoot(m) ? 'diger' : m.status === 'pre' || m.status === 'postponed' ? 'maclar' : 'sonuclar');
+  function goTo(m) {
+    const p = goPage(m);
+    if (p === 'maclar') { state.tab.maclar = 'all'; state.tab.gun = dayKey(m); }
+    else if (p === 'sonuclar') { state.tab.sonuclar = 'all'; state.tab.sgun = dayKey(m); }
+    else state.tab.diger = 'all';
+    state.notes.add(m.id); state.focusId = m.id;
+    loadDetail(m);
+  }
   // Ana sayfa mini özeti: favori bildirimleri, bugünün TR maçları, seçilen maçların sonuçları
   function ozet(d) {
     const now = Date.now(); const today = trYmd(now);
     const sc = (m) => (m.status === 'pre' || (m.home.score == null && m.away.score == null) ? '' : `<b class="oz-s">${esc(m.home.score ?? '')}–${esc(m.away.score ?? '')}</b>`);
     const tag = (m) => (m.status === 'live' ? '<span class="oz-t live">CANLI</span>' : m.status === 'post' ? '<span class="oz-t">Bitti</span>' : `<span class="oz-t">${esc(hm.format(new Date(m.start)))}</span>`);
-    const line = (m) => `<li>${tag(m)}<span class="oz-m">${esc(m.home.name)} – ${esc(m.away.name)}</span>${sc(m)}</li>`;
+    // Satıra tıklanınca maçın sayfası açılır ve ayrıntısı orada açık gelir (bkz. data-goto)
+    const line = (m) => `<li><a class="oz-a" href="#${goPage(m)}" data-goto="${esc(m.id)}" title="Ayrıntılar">${tag(m)}<span class="oz-m">${esc(m.home.name)} – ${esc(m.away.name)}</span>${sc(m)}<i class="oz-ar" aria-hidden="true">›</i></a></li>`;
     const all = allMatches().filter((m) => m.kind === 'versus' && sportOn(m.sport));
     const hasMine = prefs.teams.length || prefs.follow.length;
     const log = loadLog().slice(0, 5);
@@ -487,7 +505,7 @@
       const all = upcomingFoot(d);
       const uNext = (d.matches.uefaNext || []).filter((m) => m.status === 'pre');
       // Lig sekmeleri önümüzdeki 7 günün tüm liglerini içerir; UEFA sekmesi maç olmasa da sıradaki maç günü için durur
-      const t = tabs('maclar', leagueKeys(all, all.some((m) => m.uefa) || uNext.length > 0), 'scroll');
+      const t = tabs('maclar', leagueKeys(all, all.some((m) => m.uefa) || uNext.length > 0, d.leagueInfo || []), 'scroll');
       const tb = state.tab.maclar;
       const head = (dt) => `<div class="ph"><h1>Maçlar</h1><span class="ph-n">${all.length} maç · 7 gün · saatler TSİ</span></div>${fbar([['Gün', dt], ['Lig', t]])}`;
       if (tb === 'uefa') return `<div>${head('')}</div>${uefaView(all.filter((m) => m.uefa), uNext)}`;
@@ -645,6 +663,11 @@
     const view = $('view');
     if (!state.data && state.page !== 'tercihler') { view.innerHTML = '<p class="muted">Yükleniyor…</p>'; return; }
     view.innerHTML = PAGE[state.page](state.data);
+    // Başka sayfadan açılan maç: satırına kaydırılır ve kısa süre vurgulanır
+    if (state.focusId) {
+      const el = view.querySelector(`.row[data-id="${CSS.escape(state.focusId)}"]`);
+      if (el) { setTimeout(() => el.scrollIntoView({ block: 'center', behavior: 'smooth' }), 60); el.classList.add('flash'); state.focusId = null; }
+    }
     // Kayan gün/lig çubuklarında seçili düğme görünür alana getirilir
     view.querySelectorAll('.fl .tabs [aria-pressed="true"]').forEach((el) => { const bar = el.parentElement; bar.scrollLeft = el.offsetLeft - bar.clientWidth / 2 + el.offsetWidth / 2; });
     if (focus) {
@@ -686,7 +709,7 @@
   function route() {
     const p = location.hash.slice(1);
     state.page = PAGES.includes(p) ? p : 'ana';
-    render(true);
+    render(true); state.focusId = null;
   }
 
   function alerts(d, err) {
@@ -893,10 +916,11 @@
     try { const r = await swReady(); if (r) { await r.showNotification(title, opt); return; } } catch { /* aşağıdaki yola düş */ }
     try { const n = new Notification(title, opt); n.onclick = () => { window.focus(); n.close(); }; } catch { /* yalnızca ekran uyarısı */ }
   }
-  function toast(text) {
+  function toast(text, ms = 7000, only = false) {
     const box = $('toast'); if (!box) return;
-    const el = document.createElement('div'); el.className = 'toast-i'; el.textContent = text;
-    box.appendChild(el); setTimeout(() => el.remove(), 7000);
+    if (only) box.querySelectorAll('.toast-i.mini').forEach((x) => x.remove());
+    const el = document.createElement('div'); el.className = `toast-i${only ? ' mini' : ''}`; el.textContent = text;
+    box.appendChild(el); setTimeout(() => { el.classList.add('out'); setTimeout(() => el.remove(), 300); }, ms);
   }
   const mine = (m) => isFav(m) || isFollowed(m);
   const wants = (m) => sportOn(m.sport) && (mine(m) || (prefs.notify && prefs.notifyAll && isFoot(m)));
@@ -1066,6 +1090,12 @@
   // ================= Olaylar =================
   document.addEventListener('click', (e) => {
     const t = e.target.closest('[data-tab]');
+    // Maçı olmayan lig: sekme değişmez, sıradaki maç tarihi birkaç saniyelik uyarıyla yazılır
+    if (t && t.dataset.next !== undefined) {
+      const n = t.dataset.next; const dt = n ? new Date(n) : null;
+      toast(dt ? `${t.dataset.lname} · Sıradaki maç: ${wdF.format(dt)} ${dmLong.format(dt)} ${hm.format(dt)}` : `${t.dataset.lname} · Sıradaki maç ESPN fikstüründe henüz yok.`, 3500, true);
+      return;
+    }
     if (t) { const v = t.dataset.tab; const i = v.indexOf(':'); state.tab[v.slice(0, i)] = v.slice(i + 1); render(false); if (t.classList.contains('h3-link')) window.scrollTo({ top: 0, behavior: 'smooth' }); return; }
     const cpy = e.target.closest('[data-copy]');
     if (cpy) {
@@ -1075,6 +1105,8 @@
       try { navigator.clipboard.writeText(txt).then(() => done(true), fallback); } catch { fallback(); }
       return;
     }
+    const go = e.target.closest('[data-goto]');
+    if (go) { const m = allMatches().find((x) => x.id === go.dataset.goto); if (m) goTo(m); return; }
     const nt = e.target.closest('[data-note]');
     if (nt) {
       const id = nt.dataset.note; if (state.notes.has(id)) state.notes.delete(id); else state.notes.add(id);
