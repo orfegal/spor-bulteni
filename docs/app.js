@@ -241,14 +241,12 @@
   // ================= Günün Yorumu (08:00) =================
   // Takım karşılaştırma tablosu (sıra, puan, son 5 maç ya da sezon); daha iyi değer ▲ ile işaretlenir
   const CMP_LINE = /^(Puan durumu|Son 5 maç|Sezon):/;
-  const formCell = (f) => `<span class="fm g">${esc(f.W)}G</span><span class="fm b">${esc(f.D)}B</span><span class="fm l">${esc(f.L)}M</span>`;
+  const formCell = (f) => `<span class="fm g" title="${esc(f.W)} galibiyet">${esc(f.W)}G</span><span class="fm b" title="${esc(f.D)} beraberlik">${esc(f.D)}B</span><span class="fm l" title="${esc(f.L)} mağlubiyet">${esc(f.L)}M</span>`;
   function cmpHtml(m) {
     if (!m || !Array.isArray(m.cmp) || !m.cmp.length) return '';
     const cell = (r, s) => `<td${r.best === s ? ' class="up"' : ''}>${r[s] && typeof r[s] === 'object' ? formCell(r[s]) : esc(r[s])}${r.best === s ? '<i aria-label="önde"> ▲</i>' : ''}</td>`;
-    const hasForm = m.cmp.some((r) => r.h && typeof r.h === 'object');
     return `<table class="cmp"><thead><tr><th scope="col"></th><th scope="col">${esc(m.home.name)}</th><th scope="col">${esc(m.away.name)}</th></tr></thead>
-      <tbody>${m.cmp.map((r) => `<tr><th scope="row">${esc(r.k)}</th>${cell(r, 'h')}${cell(r, 'a')}</tr>`).join('')}</tbody></table>
-      <p class="cmp-key">▲ önde olan${hasForm ? ' · G galibiyet, B beraberlik, M mağlubiyet' : ''}</p>`;
+      <tbody>${m.cmp.map((r) => `<tr><th scope="row">${esc(r.k)}</th>${cell(r, 'h')}${cell(r, 'a')}</tr>`).join('')}</tbody></table>`;
   }
   // Not gövdesi: olay satırları, karşılaştırma tablosu, en sonda "Veriye göre" cümlesi
   function noteBody(m, lines) {
