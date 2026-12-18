@@ -58,7 +58,7 @@ Tek dosyalık uygulama, adres çubuğundaki `#` ile sayfa sayfa gezilir (mobilde
 | `#ana` Ana Sayfa | Günün özeti, Günün Yorumu, canlı maçlar, favoriler, sıradaki maçlar (geri sayımlı), **Gündem** (konuşulan maçlar + ilk 3 haber), Diğer Sporlar bağlantısı |
 | `#canli` Canlı | Şu an oynanan maçlar: futbol (lig sekmeli), altında seçili diğer branşlar; canlı maç yoksa sıradaki 5 maç. Menüde canlı maç sayısı rozeti |
 | `#maclar` Maçlar | Önümüzdeki 7 günün futbol maçları; Gün ve Lig sıralı filtre çubuğu; lig seçilince o ligin tüm maçları gün gün; ☆ ile maç takibi |
-| `#sonuclar` Sonuçlar | Son 24 saatin futbol sonuçları ve **arşiv** (önceki 7 gün, `docs/arsiv/`); maç notunda istatistik ve maç akışı |
+| `#sonuclar` Sonuçlar | Son 24 saatin futbol sonuçları ve **arşiv** (önceki 7 gün, `docs/arsiv/`, şifreli); maç notunda istatistik ve maç akışı |
 | `#haberler` Gündem | Haberlerde en çok konuşulan maçlar ve tüm branşların haberleri (Tümü / Türkiye / branş sekmeleri) |
 | `#diger` Diğer Sporlar | Basketbol, voleybol, tenis, motor sporları, hentbol, beyzbol, UFC: canlı/yaklaşan, sonuçlar, gündem ve haberler |
 | `#tercihler` Tercihlerim | Favori takımlar (aramalı), Diğer Sporlar'da gösterilecek branşlar, Türkiye önceliği, sıfırlama |
@@ -92,7 +92,7 @@ Maç kartlarındaki takım karşılaştırması tablo halindedir (sıra, puan, s
 **📋 Kopyala:** Günün Yorumu başlığındaki düğme özeti ve gösterilen maçları (saat, skor, notlar) WhatsApp/Telegram grubuna yapıştırmaya hazır düz metin olarak panoya kopyalar; metin "Tahmin değildir · 18+" uyarısı ve site adresiyle biter.
 
 **Günün Yorumu (08:00):** Ana sayfada her sabah 08:00'de (TSİ) bir kez hazırlanan ve gün boyu sabit kalan yorum (`lib/daily.js`).
-O günün tüm futbol maçları için maç notlarından yorum saklanır; GitHub Actions her yayında bir önceki `docs/data.json` içindeki yorumu
+O günün tüm futbol maçları için maç notlarından yorum saklanır; GitHub Actions her yayında bir önceki `docs/data.bin` içindeki yorumu
 korur, 08:00'den sonraki ilk yayında yenisini üretir. Tarayıcıda önce ziyaretçinin favori takımlarının ve ☆ ile takip ettiği maçlar
 gösterilir; favori yoksa "Türkiye'de günün en çok ilgi gören maçları" (ilk 6) gelir. İlgi puanı = maç önceliği (Türk takımı/Süper Lig,
 ligin önemi) + Türkçe haberlerde anılma sayısı × 6. **Bahis oynanma verisi değildir**; bu veri için güvenilir, erişilebilir bir kaynak
@@ -104,10 +104,10 @@ tarayıcıda saklanır. Giriş bölümü her temada koyu kalır.
 
 **Saat:** Sayfanın en üstünde Türkiye saatini gösteren dijital saat (SS:DD:ss) vardır. Son güncelleme saati alt bilgidedir.
 
-**Canlı skor:** Maç listesi (`data.json`) GitHub Actions'ta derlenir. Canlı (ya da başlama saati son 4 saat içinde geçmiş) maç varken
+**Canlı skor:** Maç listesi (`data.bin`, şifreli) GitHub Actions'ta derlenir. Canlı (ya da başlama saati son 4 saat içinde geçmiş) maç varken
 tarayıcı skorları 15 saniyede bir doğrudan kaynaktan çeker: futbol, NBA ve tenis için ESPN, EuroLeague/EuroCup için EuroLeague API
 (ikisi de tarayıcı isteklerine izin verir; anahtar gerekmez). Skor, dakika, set, goller, durum (başladı/bitti; EuroLeague'de skor maç bitince), liste ve kayan şerit
-güncellenir; alt bilgide "Canlı skor SS:DD" yazar. Yeni `data.json` daha eski skor getirirse tarayıcıdaki canlı skor korunur.
+güncellenir; alt bilgide "Canlı skor SS:DD" yazar. Yeni veri daha eski skor getirirse tarayıcıdaki canlı skor korunur.
 Liste 45 dakikadan eskiyse sayfanın üstünde "Maç listesi SS:DD'de güncellendi. Canlı skorlar anlık." uyarısı çıkar.
 
 **Maç ayrıntısı:** Futbol maçında nota dokununca ESPN'den aralarındaki son maçlar, iki takımın skorlu son 5 maçı, açıklandıysa ilk 11
@@ -126,7 +126,7 @@ bildirimini desteklemez; orada uyarı yalnızca ekranda çıkar.
 **Paylaşım önizlemesi:** WhatsApp, Telegram ve sosyal ağlarda bağlantı paylaşılınca başlık, açıklama ve `og.png` görseli görünür.
 
 **Haber metinleri:** Telif nedeniyle haber özetleri yayımlanmaz; yalnızca başlık, kaynak adı ve saat gösterilir.
-Özetler yalnızca derleme sırasında maç eşleştirme ve puanlamada kullanılır, `data.json`'a yazılmaz.
+Özetler yalnızca derleme sırasında maç eşleştirme ve puanlamada kullanılır, veri dosyasına yazılmaz.
 
 **Dil:** Arayüzde açıklama cümlesi yoktur; başlıklar ve maç notları kısadır (ör. "Son 5 maç: A 2G 2B 1M", "Veriye göre: denk maç."). Haber özetleri yalnızca Gündem sayfasında gösterilir. Gündem ve haberler tek kategoridedir.
 
@@ -183,7 +183,7 @@ Efektler yalnızca ziyaretçinin cihazında "hareketi azalt" erişilebilirlik ay
 `.github/workflows/pages.yml` 15 dakikada bir (saat başı yoğunluğundan kaçmak için :07, :22, :37, :52'de) `node scripts/build-site.js` çalıştırır.
 GitHub zamanlanmış işleri garanti etmez; yoğun saatlerde saatlerce gecikebilir. Bu yüzden canlı skorlar listeye değil, tarayıcının 15 saniyelik
 isteğine dayanır. İş gerçek veriyi çekip `docs/` klasörüne
-statik siteyi (`data.json` ve `arsiv/` dahil) üretir, **duman testinden** (`node scripts/smoke.js docs`: her sayfa başsız
+statik siteyi (şifreli `data.bin` ve `arsiv/` dahil) üretir, **duman testinden** (`node scripts/smoke.js docs`: her sayfa başsız
 Chrome'da açılır, boş/hatalı sayfa varsa yayın durur) geçirir ve main dalına gönderir. Gerekli ayarlar: depo **Public** olmalı ve
 Settings → Pages → Source = **Deploy from a branch**, Branch = **main**, Folder = **/docs**.
 
@@ -192,9 +192,32 @@ Settings → Pages → Source = **Deploy from a branch**, Branch = **main**, Fol
 Herhangi bir Node.js barındırma hizmetinde (VPS, Render, Railway, Fly.io vb.) `npm start` ile çalışır; `PORT` ortam değişkeni desteklenir.
 Ters proxy (nginx vb.) arkasında `/api/bulletin` için ek önbellek gerekmez; sunucu kaynak isteklerini zaten sınırlar.
 
-## Üye hesabı ve cihazlar arası eşitleme (isteğe bağlı)
+## Üyelere özel erişim
 
-Tercihler (favori takımlar, takip edilen maçlar, sporlar, tema, bildirim ayarı) üye koduyla
+Site yalnızca üye koduyla açılır. Kodsuz açılışta yalnızca giriş ekranı görünür; veri dosyası hiç istenmez.
+
+- **Neden şifreleme:** GitHub Pages ve bu depo herkese açıktır; ekranı gizlemek tek başına yetmez, çünkü
+  veri dosyası doğrudan adresinden okunabilir. Bu yüzden `data.bin` ve `arsiv/*.bin` AES-256-GCM ile şifreli
+  yayınlanır (`lib/kilit.js`). Şifresiz veri hiçbir durumda yayınlanmaz.
+- **Anahtarlar:** Veri anahtarı GitHub secret'ı `DATA_KEY`'de ve yöneticinin `uye-kodlari.txt` dosyasında
+  (`VERI_ANAHTARI` satırı) durur. `public/uyeler.json` her üye için bu anahtarı, o üyenin koduyla şifrelenmiş
+  hâlde tutar; kod olmadan hiçbir kayıt açılamaz. Kodlar 100 bit rastgeledir (tahmin edilemez).
+- **Tarayıcı:** Kod bir kez girilir (ya da kişisel `…/#giris=KOD` bağlantısı açılır, isteğe bağlı
+  `…/#giris=KOD/maclar` gibi sayfa da verilebilir). Çözülen anahtar yalnızca o tarayıcıda saklanır. Anahtar
+  yenilenince geçerli kodlar kendiliğinden geçer; iptal edilen kod kilit ekranına düşer.
+- **Yönetim** (`uye-kodlari.txt` gerekir):
+  - Yeni üye: `node worker/uyeler.js ekle 3`
+  - Kod iptali: `node worker/uyeler.js iptal "Üye 05"` (veri anahtarı da yenilenir: önce GitHub'daki
+    `DATA_KEY` secret'ını yeni değerle güncelle, sonra değişiklikleri gönder)
+  - Değişen `public/uyeler.json` ve `worker/migrations/` depoya gönderilir.
+- **Sınırlar:** Kodu ve anahtarı bilen bir üye veriyi başkasına aktarabilir; bunu teknik olarak engellemek
+  mümkün değildir, iptal yalnızca sonraki yayınları kapatır. Depo geçmişinde bu değişiklikten önceki şifresiz
+  `data.json` sürümleri durur (geçmiş günlerin kamuya açık maç verisi). Eski tarayıcılar (iOS 16.4 öncesi gibi)
+  şifreli veriyi açamaz; giriş ekranında güncelleme uyarısı çıkar.
+
+## Cihazlar arası eşitleme (isteğe bağlı)
+
+Tercihler (favori takımlar, takip edilen maçlar, sporlar, tema, bildirim ayarı) aynı üye koduyla
 tüm cihazlarda aynı kalır. Kişisel veri tutulmaz: sunucuda yalnızca kodun SHA-256 özeti,
 "Üye NN" etiketi ve tercih JSON'u durur.
 
@@ -204,9 +227,5 @@ tüm cihazlarda aynı kalır. Kişisel veri tutulmaz: sunucuda yalnızca kodun S
   secret'ları `CLOUDFLARE_API_TOKEN` ve `CLOUDFLARE_ACCOUNT_ID`. Ardından **Senkron sunucusu**
   iş akışı veritabanını kurar, Worker'ı yayınlar ve adresi `worker/url.txt`'ye yazar; site
   bir sonraki derlemede bu adresi kullanmaya başlar. Secret yoksa iş akışı yalnızca uyarı verir.
-- Üye kodları: `uye-kodlari.txt` (depoya girmez). Her üyeye yalnızca kendi
-  `…/#giris=KOD` bağlantısı gönderilir.
-- Yeni üye: `node worker/uyeler.js ekle 3` · kod iptali: `node worker/uyeler.js iptal "Üye 05"`
-  (her ikisi `worker/migrations/` altına SQL yazar; depoya gönderilince uygulanır).
 - Çakışma kuralı: son yazan kazanır; ilk girişte yerel ve sunucudaki takımlar birleştirilir.
-- Claude artifact anlık görüntüsünde eşitleme kapalıdır (dış sunucuya erişemez).
+- Claude artifact anlık görüntüsünde kapı ve eşitleme kapalıdır (yalnızca sahibine açık, dış sunucuya erişemez).

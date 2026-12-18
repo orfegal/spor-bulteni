@@ -91,7 +91,8 @@
     return j;
   }
   function syncFail(e) {
-    if (e.status === 401) { delete sync.code; delete sync.label; sync.err = 'Kod geçersiz. Yöneticiden kodunu kontrol et.'; }
+    if (e.status === 401 && GATE) sync.err = 'Eşitleme sunucusu bu kodu tanımıyor; seçimlerin bu cihazda kalıyor.';
+    else if (e.status === 401) { delete sync.code; delete sync.label; sync.err = 'Kod geçersiz. Yöneticiden kodunu kontrol et.'; }
     else sync.err = 'Sunucuya ulaşılamadı; değişikliklerin bu cihazda duruyor, sonra yeniden gönderilecek.';
     saveSync(); if (state.page === 'tercihler') render(false);
   }
@@ -126,6 +127,88 @@
     if (sync.code) toast(`✓ ${sync.label || 'Üye'} olarak giriş yapıldı. Tercihlerin bütün cihazlarında aynı olacak.`, 4000, true);
   }
   function syncLogout() { for (const k of Object.keys(sync)) delete sync[k]; saveSync(); render(false); toast('Çıkış yapıldı. Tercihlerin bu cihazda kaldı.', 3500, true); }
+
+  // ================= Üye kapısı (şifreli veri) =================
+  // Site yalnızca üyelere açıktır: data.bin ve arsiv/*.bin AES-GCM ile şifrelidir (biçim: lib/kilit.js).
+  // Kod girilince uyeler.json'daki kendi kaydı açılır; çıkan veri anahtarı ve kod yalnızca bu tarayıcıda saklanır.
+  const GATE = !SITE && document.documentElement.dataset.gate === '1';
+  const CAN_GATE = !!(window.crypto && crypto.subtle && typeof DecompressionStream === 'function' && typeof TextDecoder === 'function');
+  const DKEY = `${KEY}-anahtar`;
+  const b64d = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+  const b64e = (u) => btoa(String.fromCharCode(...u));
+  const sha256 = async (s) => new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)));
+  let dataKey = (() => { try { const v = localStorage.getItem(DKEY); return v ? b64d(v) : null; } catch { return null; } })();
+  const locked = () => GATE && !dataKey;
+  function setDataKey(k) { dataKey = k; try { if (k) localStorage.setItem(DKEY, b64e(k)); else localStorage.removeItem(DKEY); } catch { /* depolama kapalı */ } }
+  async function gcmOpen(raw, u8) {
+    const k = await crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['decrypt']);
+    return new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: u8.subarray(0, 12) }, k, u8.subarray(12)));
+  }
+  // Kodun kaydını açar: {key, label}; kod listede yoksa null
+  async function unwrap(code) {
+    const n = String(code || '').toUpperCase().replace(/[^0-9A-Z]/g, '');
+    const r = await fetch('uyeler.json', { cache: 'no-store', credentials: 'omit' });
+    if (!r.ok) throw new Error(`HTTP ${r.status}`);
+    const j = await r.json();
+    const id = [...await sha256(`sb-id:${n}`)].map((b) => b.toString(16).padStart(2, '0')).join('').slice(0, 16);
+    const w = j && j.k && j.k[id]; if (typeof w !== 'string') return null;
+    const p = JSON.parse(new TextDecoder().decode(await gcmOpen(await sha256(`sb-kek:${n}`), b64d(w))));
+    return { key: b64d(p.k), label: String(p.l || 'Üye') };
+  }
+  async function openSealed(u8) {
+    const plain = await gcmOpen(dataKey, u8);
+    return JSON.parse(await new Response(new Blob([plain]).stream().pipeThrough(new DecompressionStream('gzip'))).text());
+  }
+  // Şifreli dosyayı indirip çözer. Açılmazsa anahtar yenilenmiştir: koddan yenisi alınır;
+  // kod artık listede yoksa site kilitlenir.
+  async function getSealed(url) {
+    const r = await fetch(url, { cache: 'no-store', credentials: 'omit' });
+    if (!r.ok) throw new Error(`HTTP ${r.status}`);
+    const u8 = new Uint8Array(await r.arrayBuffer());
+    try { return await openSealed(u8); } catch { /* anahtar değişmiş olabilir */ }
+    const w = sync.code ? await unwrap(sync.code) : null;
+    if (!w) { lockOut('Kodun artık geçerli değil. Yöneticinden yeni kod iste.'); throw new Error('kilitli'); }
+    setDataKey(w.key); if (w.label) { sync.label = w.label; saveSync(); }
+    try { return await openSealed(u8); } catch { throw new Error('veri çözülemedi; yayın yenileniyor olabilir, birkaç dakika sonra dene'); }
+  }
+  const gate = { msg: '', busy: false };
+  async function gateLogin(code, page) {
+    const c = fmtCode(code);
+    const v = $('gate-code'); if (v) v.value = c;
+    if (c.replace(/-/g, '').length < 16) { gate.msg = 'Kod eksik görünüyor.'; render(false); return; }
+    gate.busy = true; gate.msg = 'Kontrol ediliyor…'; render(false);
+    let w = null;
+    try { w = await unwrap(c); } catch { w = undefined; }
+    gate.busy = false;
+    if (w === undefined) { gate.msg = 'Bağlantı kurulamadı; internetini kontrol edip yeniden dene.'; render(false); return; }
+    if (!w) { gate.msg = 'Kod geçersiz. Yöneticinden kodunu kontrol et.'; render(false); return; }
+    setDataKey(w.key); gate.msg = '';
+    Object.assign(sync, { code: c, label: w.label, at: 0, dirty: false, err: '' }); saveSync();
+    document.body.classList.remove('locked');
+    if (page) history.replaceState(null, '', `${location.pathname}${location.search}#${page}`);
+    route(); load();
+    toast(`✓ ${w.label} olarak giriş yapıldı.`, 3500, true);
+    if (SYNC_URL) syncPull(true);
+  }
+  function lockOut(msg = '') {
+    setDataKey(null); for (const k of Object.keys(sync)) delete sync[k]; saveSync();
+    state.data = null; gate.msg = msg; clearTimeout(state.timer);
+    $('ticker').textContent = ''; $('alerts').innerHTML = ''; $('source-status').textContent = '';
+    render(true);
+  }
+  function gateHtml() {
+    const v = ($('gate-code') || {}).value || '';
+    const warn = gate.msg && !gate.busy;
+    return `<section class="gate">
+      <span class="gate-ic" aria-hidden="true">🔒</span>
+      <h1>Üyelere özel</h1>
+      <p>Bu bülten yalnızca üyeler içindir. Yöneticinin verdiği üye kodunu gir; her cihazda bir kez girmen yeterli.</p>
+      ${CAN_GATE ? `<div class="acct-in"><input class="search" id="gate-code" type="text" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="Üye kodun" aria-label="Üye kodu" value="${esc(v)}"><button class="btn" type="button" data-sync="gate"${gate.busy ? ' disabled' : ''}>Giriş</button></div>
+      ${gate.msg ? `<p class="pref-note${warn ? ' warn' : ''}" role="status">${warn ? '⚠ ' : ''}${esc(gate.msg)}</p>` : ''}`
+        : '<p class="pref-note warn">⚠ Bu tarayıcı şifreli bülteni açamıyor. Tarayıcını ya da telefonunun yazılımını güncelle.</p>'}
+      <p class="pref-note">Kodun yoksa yöneticinden iste. Ad, e-posta ya da telefon istenmez.</p>
+    </section>`;
+  }
   // Favori maç bildirimleri günlüğü: yalnızca bu tarayıcıda, yalnızca bugünün kayıtları
   const LOG_KEY = `${KEY}-olaylar`;
   function loadLog() {
@@ -422,13 +505,13 @@
     </div>`, true);
   }
 
-  // Sonuç arşivi: anlık görüntüde gömülü, sitede arsiv/YYYY-MM-DD.json dosyasından okunur
+  // Sonuç arşivi: anlık görüntüde gömülü, sitede şifreli arsiv/YYYY-MM-DD.bin dosyasından okunur
   const arcCache = new Map();
   function archiveGet(day) {
     const emb = state.data && state.data.archive && state.data.archive[day]; if (emb) return emb;
     if (arcCache.has(day)) return arcCache.get(day);
     arcCache.set(day, undefined);
-    fetch(`arsiv/${encodeURIComponent(day)}.json`, { credentials: 'omit' }).then((r) => (r.ok ? r.json() : null)).catch(() => null)
+    (GATE ? getSealed(`arsiv/${encodeURIComponent(day)}.bin`) : fetch(`arsiv/${encodeURIComponent(day)}.json`, { credentials: 'omit' }).then((r) => (r.ok ? r.json() : null))).catch(() => null)
       .then((j) => { arcCache.set(day, Array.isArray(j) ? j : null); if (state.page === 'sonuclar') render(false); });
     return undefined;
   }
@@ -655,11 +738,16 @@
       const sw = (id, label, on, desc = '') => `<label class="sw"><span>${label}${desc ? `<small>${desc}</small>` : ''}</span><input type="checkbox" data-pref="${id}" ${on ? 'checked' : ''}></label>`;
       const card = (icon, title, body, cls = '') => `<section class="pref${cls}"><h2><span class="pi" aria-hidden="true">${icon}</span>${title}</h2>${body}</section>`;
       const nTxt = `${prefs.teams.length} favori takım, ${prefs.follow.length} ☆ maç`;
-      const acct = !SYNC_URL
+      const syncNote = `<p class="pref-note${sync.err ? ' warn' : ''}">${sync.err ? `⚠ ${esc(sync.err)}` : sync.dirty ? 'Gönderiliyor…' : sync.last ? `Son eşitleme ${esc(hm.format(new Date(sync.last)))}` : 'Eşitleniyor…'}</p>`;
+      const acct = GATE
+        ? `<p class="acct-ok">✓ <b>${esc(sync.label || 'Üye')}</b> olarak giriş yaptın.${SYNC_URL ? ' Favorilerin, ☆ maçların, sporların ve temaların bütün cihazlarında aynı.' : ''}</p>
+          ${SYNC_URL ? syncNote : '<p class="pref-note">Cihazlar arası eşitleme henüz kurulmadı; seçimlerin şimdilik bu cihazda saklanıyor.</p>'}
+          <div class="acct-btns">${SYNC_URL ? '<button class="btn" type="button" data-sync="now">Şimdi eşitle</button>' : ''}<button class="btn" type="button" data-sync="out">Çıkış</button></div>`
+        : !SYNC_URL
         ? `<p class="pref-note">${SITE ? 'Hesap ve cihazlar arası eşitleme yalnızca sitede çalışır: orfegal.github.io/spor-bulteni' : 'Cihazlar arası eşitleme henüz kurulmadı.'}</p>`
         : sync.code
           ? `<p class="acct-ok">✓ <b>${esc(sync.label || 'Üye')}</b> olarak bağlısın. Favorilerin, ☆ maçların, sporların ve temaların bütün cihazlarında aynı.</p>
-            <p class="pref-note${sync.err ? ' warn' : ''}">${sync.err ? `⚠ ${esc(sync.err)}` : sync.dirty ? 'Gönderiliyor…' : sync.last ? `Son eşitleme ${esc(hm.format(new Date(sync.last)))}` : 'Eşitleniyor…'}</p>
+            ${syncNote}
             <div class="acct-btns"><button class="btn" type="button" data-sync="now">Şimdi eşitle</button><button class="btn" type="button" data-sync="out">Çıkış</button></div>`
           : `<p>Üye kodunu bir kez gir; favorilerin, ☆ maçların, sporların ve temaların bütün cihazlarında aynı olsun.</p>
             <div class="acct-in"><input class="search" id="acct-code" type="text" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="Üye kodu (ör. ABCDE-FGHJK-…)" aria-label="Üye kodu"><button class="btn" type="button" data-sync="in">Giriş</button></div>
@@ -729,6 +817,13 @@
 
   // ================= Çizim ve yönlendirme =================
   function render(focus) {
+    if (locked()) {
+      document.body.classList.add('locked');
+      $('view').innerHTML = gateHtml(); $('updated').textContent = 'Üyelere özel';
+      if (focus) { const i = $('gate-code'); if (i && !i.value) i.focus({ preventScroll: true }); }
+      return;
+    }
+    document.body.classList.remove('locked');
     const nav = document.querySelectorAll('#nav a');
     nav.forEach((a) => { if (a.dataset.page === state.page) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
     moveInd();
@@ -800,14 +895,18 @@
   }
 
   async function load() {
-    if (state.busy) return;
+    if (state.busy || locked()) return;
     state.busy = true; clearTimeout(state.timer);
     const btn = $('refresh'); btn.classList.add('spin'); btn.disabled = true;
     let wait = 300;
     try {
-      const res = await fetch(DATA_URL, { cache: 'no-store' });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const d = await res.json();
+      let d;
+      if (GATE) d = await getSealed(DATA_URL);
+      else {
+        const res = await fetch(DATA_URL, { cache: 'no-store' });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        d = await res.json();
+      }
       reapplyLive(d);
       const all = [...d.matches.live, ...d.matches.upcoming, ...d.matches.results];
       state.changed = new Set(state.data ? all.filter((m) => state.prevScores.has(m.id) && state.prevScores.get(m.id) !== scoreKey(m)).map((m) => m.id) : []);
@@ -819,6 +918,7 @@
       render(first); alerts(d, null); ticker(d);
       setTimeout(pollLive, 1500);
     } catch (e) {
+      if (locked()) return;
       alerts(state.data, e.message);
       if (!state.data) { $('view').innerHTML = '<p class="hint">Veri alınamadı.</p>'; $('updated').textContent = 'Veri alınamadı'; }
     } finally {
@@ -1181,7 +1281,10 @@
     const sy = e.target.closest('[data-sync]');
     if (sy) {
       const a = sy.dataset.sync;
-      if (a === 'in') syncLogin(($('acct-code') || {}).value || ''); else if (a === 'out') syncLogout(); else syncPull();
+      if (a === 'gate') gateLogin(($('gate-code') || {}).value || '');
+      else if (a === 'in') syncLogin(($('acct-code') || {}).value || '');
+      else if (a === 'out' && GATE) { lockOut(''); toast('Çıkış yapıldı. Tercihlerin bu cihazda kaldı.', 3500, true); }
+      else if (a === 'out') syncLogout(); else syncPull();
       return;
     }
     const go = e.target.closest('[data-goto]');
@@ -1244,12 +1347,16 @@
     const k = e.target.dataset && e.target.dataset.acc; if (k == null) return;
     if (e.target.open) state.acc.add(k); else state.acc.delete(k);
   }, true);
-  document.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.id === 'acct-code') syncLogin(e.target.value); });
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Enter') return;
+    if (e.target.id === 'acct-code') syncLogin(e.target.value);
+    else if (e.target.id === 'gate-code' && !gate.busy) gateLogin(e.target.value);
+  });
   document.addEventListener('input', (e) => {
     if (e.target.id === 'team-q') { state.teamQuery = e.target.value; $('team-chips').innerHTML = teamChips(); }
   });
   $('refresh').addEventListener('click', load);
-  window.addEventListener('hashchange', route);
+  window.addEventListener('hashchange', () => { if (!takeGiris()) route(); });
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden && state.data && Date.now() - Date.parse(state.data.generatedAt) > (state.data.refreshInSec || 300) * 1000) load();
     // Başka cihazda yapılan değişiklikler sekmeye dönülünce alınır (en sık dakikada bir)
@@ -1268,10 +1375,17 @@
   setInterval(tick, 1000);
 
   $('today').textContent = longDate.format(new Date());
-  // Kişisel giriş bağlantısı (…/#giris=KOD): kod adres çubuğundan silinir, Tercihlerim açılır
-  const gm = /^#giris=([0-9A-Za-z-]{16,40})$/.exec(location.hash);
-  if (gm) { history.replaceState(null, '', `${location.pathname}${location.search}#tercihler`); syncLogin(gm[1]); }
-  route();
-  load();
-  if (!gm) syncPull();
+  // Kişisel giriş bağlantısı (…/#giris=KOD ya da …/#giris=KOD/sayfa): kod adres çubuğundan hemen silinir.
+  // Site açıkken bağlantı aynı sekmede açılırsa da (hashchange) çalışır.
+  function takeGiris() {
+    const gm = /^#giris=([0-9A-Za-z-]{16,40})(?:\/([a-z]+))?$/.exec(location.hash);
+    if (!gm) return false;
+    const page = PAGES.includes(gm[2]) ? gm[2] : '';
+    history.replaceState(null, '', `${location.pathname}${location.search}#${GATE ? page || 'ana' : 'tercihler'}`);
+    route();
+    if (GATE) gateLogin(gm[1], page); else syncLogin(gm[1]);
+    return true;
+  }
+  if (takeGiris()) { if (!GATE) load(); }
+  else { route(); load(); syncPull(); }
 })();

@@ -31,15 +31,34 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      # Site üyelere özeldir: veri DATA_KEY ile şifrelenir. Secret yoksa veri yeniden üretilmez;
+      # depodaki (zaten şifreli) docs/ olduğu gibi yayınlanır. Şifresiz yayın hiçbir durumda yapılmaz.
+      - name: Veri anahtarı
+        id: key
+        env:
+          DATA_KEY: ${{ secrets.DATA_KEY }}
+        run: |
+          if [ -z "$DATA_KEY" ]; then
+            echo "::warning::DATA_KEY secret'ı tanımlı değil: bülten yenilenmedi, depodaki şifreli sürüm yayında kalıyor."
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          fi
       - name: Bülteni üret
+        if: steps.key.outputs.ok == 'true'
         run: node scripts/build-site.js
         env:
+          DATA_KEY: ${{ secrets.DATA_KEY }}
           # İsteğe bağlı: depo ayarlarında bu gizli anahtar tanımlanırsa Basketbol Süper Ligi ve voleybol skorları eklenir
           THESPORTSDB_KEY: ${{ secrets.THESPORTSDB_KEY }}
       - name: Sayfaları dene (duman testi)
-        # Her sayfa başsız Chrome'da açılır; boş ya da hatalı sayfa varsa site yayınlanmaz
+        # Kodsuz açılışta kilit ekranı, geçici test koduyla her sayfa başsız Chrome'da açılır; sorun varsa site yayınlanmaz
+        if: steps.key.outputs.ok == 'true'
         run: node scripts/smoke.js docs
+        env:
+          DATA_KEY: ${{ secrets.DATA_KEY }}
       - name: docs/ klasörünü gönder
+        if: steps.key.outputs.ok == 'true'
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
