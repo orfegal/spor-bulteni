@@ -632,3 +632,8 @@ h3 .ico { font-size: 15px; }
 .yz-m b { font-weight: 600; }
 .yz-m small { color: var(--faint); font-size: 12.5px; margin-left: 4px; }
 .yz-s { display: block; color: var(--text2); font-size: 14px; }
+
+.oz-live { position: relative; display: inline-flex; align-items: center; margin-top: 16px; padding: 8px 14px; border-radius: 999px; border: 1px solid rgba(255,255,255,.22); background: rgba(0,0,0,.28); color: #fff; font: 700 13px/1 var(--body); letter-spacing: .08em; text-decoration: none; }
+.oz-live i { font-style: normal; margin-left: 8px; transition: transform .25s var(--ease); }
+.oz-live:hover { border-color: var(--live); } .oz-live:hover i { transform: translateX(4px); }
+.oz-live:focus-visible { outline: 2px solid var(--star); outline-offset: 3px; }

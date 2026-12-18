@@ -359,7 +359,13 @@
 
   // Günün özeti kartı (ana sayfa)
   function hero(d) {
-    return `<section class="hero"><div class="pitch" aria-hidden="true"></div><h1>Günün Özeti</h1>${ozet(d)}</section>`;
+    return `<section class="hero"><div class="pitch" aria-hidden="true"></div><h1>Günün Özeti</h1>${ozet(d)}${liveLink(d)}</section>`;
+  }
+
+  // Canlı maç varsa özetin altında yalnızca canlı işareti: tıklayınca Canlı sayfasına gider
+  function liveLink(d) {
+    const on = d.matches.live.some((m) => m.status === 'live' && sportOn(m.sport));
+    return on ? '<a class="oz-live" href="#canli" aria-label="Canlı maçlara git"><span class="ldot" aria-hidden="true"></span>CANLI<i aria-hidden="true">→</i></a>' : '';
   }
 
   // Ana sayfa mini özeti: favori bildirimleri, bugünün TR maçları, seçilen maçların sonuçları
