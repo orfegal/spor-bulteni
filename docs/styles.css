@@ -637,3 +637,8 @@ h3 .ico { font-size: 15px; }
 .oz-live i { font-style: normal; margin-left: 8px; transition: transform .25s var(--ease); }
 .oz-live:hover { border-color: var(--live); } .oz-live:hover i { transform: translateX(4px); }
 .oz-live:focus-visible { outline: 2px solid var(--star); outline-offset: 3px; }
+
+.yc-teams .mt { font: inherit; }
+.yc-ar { font-style: normal; font-size: 14px; color: var(--muted); vertical-align: middle; }
+.yc-teams .mt:hover .yc-ar { color: var(--star); }
+.yc-more { margin-top: 10px; }

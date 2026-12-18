@@ -132,16 +132,18 @@
     const cd = countdownOn && m.status === 'pre' ? ` <span class="cd" data-start="${esc(m.start)}">${countdown(m.start)}</span>` : '';
     const fl = isFollowed(m);
     // Canlı ve biten futbol maçlarında ayrıntı her zaman açılabilir (sitede ESPN'den yüklenir)
-    const canOpen = m.note || m.stats || m.events || (LIVE_OK && isFoot(m) && (m.status === 'live' || m.status === 'post') && /^espn-/.test(m.id));
+    const canOpen = m.note || m.venue || m.stats || m.events || (LIVE_OK && isFoot(m) && (m.status === 'live' || m.status === 'post') && /^espn-/.test(m.id));
     return `<div class="row${isFav(m) ? ' fav' : ''}${m.status === 'live' ? ' is-live' : ''}${m.status === 'postponed' || m.status === 'canceled' ? ' is-pp' : ''}" data-id="${esc(m.id)}">
       <span class="${cls}">${t}</span>
       <span class="m">${canOpen ? `<button class="mt" type="button" data-note="${esc(m.id)}" aria-expanded="${state.notes.has(m.id)}">${teams}</button>` : teams}${cd}</span>
       <span class="s">${score}</span>
       <button class="follow" type="button" data-follow="${esc(m.id)}" aria-pressed="${fl}" aria-label="${fl ? 'Takibi bırak' : 'Maçı takip et'}" title="${fl ? 'Takibi bırak' : 'Takip et'}">${fl ? '★' : '☆'}</button>
       ${d ? `<span class="d">${esc(d)}</span>` : ''}
-      ${canOpen && state.notes.has(m.id) ? `<div class="mnote">${noteBody(m, noteLines(m))}${statsHtml(m)}${detailHtml(m)}</div>` : ''}
+      ${canOpen && state.notes.has(m.id) ? `<div class="mnote">${venueHtml(m)}${noteBody(m, noteLines(m))}${statsHtml(m)}${detailHtml(m)}</div>` : ''}
     </div>`;
   }
+  // Stadyum (ESPN verisindeki ad, olduğu gibi)
+  const venueHtml = (m) => (m && m.venue ? `<p class="vn">📍 <b>Stadyum:</b> ${esc(m.venue)}</p>` : '');
 
   function grouped(list, key, opts) {
     const groups = new Map();
@@ -265,11 +267,13 @@
     else if (m && m.status === 'post') st = `Bitti · <b>${esc(m.home.score)}–${esc(m.away.score)}</b>`;
     else if (m && m.status === 'postponed') st = 'Ertelendi';
     const fl = isFollowed(it);
+    const op = state.notes.has(it.id); const mm = m || it;
+    const more = op ? `<div class="mnote yc-more">${venueHtml(mm)}${statsHtml(mm)}${detailHtml(mm)}${venueHtml(mm) || statsHtml(mm) || detailHtml(mm) ? '' : '<p class="muted">Bu maç için ek ayrıntı yok.</p>'}</div>` : '';
     return `<article class="yc${isFav(it) || fl ? ' fav' : ''}" data-id="${esc(it.id)}">
       <div class="bz-top"><span>${comp(it)}</span><span>${st}</span></div>
-      <div class="yc-teams"><span>${esc(it.home.name)} – ${esc(it.away.name)}</span>
+      <div class="yc-teams"><button class="mt" type="button" data-note="${esc(it.id)}" aria-expanded="${op}" title="Ayrıntılar">${esc(it.home.name)} – ${esc(it.away.name)} <i class="yc-ar" aria-hidden="true">${op ? '▴' : '▾'}</i></button>
         <button class="follow" type="button" data-follow="${esc(it.id)}" aria-pressed="${fl}" aria-label="${fl ? 'Takibi bırak' : 'Maçı takip et'}">${fl ? '★' : '☆'}</button></div>
-      ${noteBody(m, it.text)}
+      ${noteBody(m, it.text)}${more}
     </article>`;
   }
   // Günün Yorumu özeti: tek paragraf, önce Türk takımları (tüm branşlar, futbol önce), sonra öne çıkan diğer futbol maçları.
