@@ -137,7 +137,7 @@
       <span class="${cls}">${t}</span>
       <span class="m">${canOpen ? `<button class="mt" type="button" data-note="${esc(m.id)}" aria-expanded="${state.notes.has(m.id)}">${teams}</button>` : teams}${cd}</span>
       <span class="s">${score}</span>
-      <button class="follow" type="button" data-follow="${esc(m.id)}" aria-pressed="${fl}" aria-label="${fl ? 'Takibi bırak' : 'Maçı takip et'}" title="${fl ? 'Takibi bırak' : 'Takip et'}">${fl ? '★' : '☆'}</button>
+      <button class="follow" type="button" data-follow="${esc(m.id)}" aria-pressed="${fl}" aria-label="${fl ? 'Takibi ve bildirimi kapat' : 'Maçı takip et, bildirim kur'}" title="${fl ? 'Takibi ve bildirimi kapat' : 'Takip et · bildirim kur'}">${fl ? '★' : '☆'}</button>
       ${d ? `<span class="d">${esc(d)}</span>` : ''}
       ${canOpen && state.notes.has(m.id) ? `<div class="mnote">${venueHtml(m)}${noteBody(m, noteLines(m))}${statsHtml(m)}${detailHtml(m)}</div>` : ''}
     </div>`;
@@ -272,7 +272,7 @@
     return `<article class="yc${isFav(it) || fl ? ' fav' : ''}" data-id="${esc(it.id)}">
       <div class="bz-top"><span>${comp(it)}</span><span>${st}</span></div>
       <div class="yc-teams"><button class="mt" type="button" data-note="${esc(it.id)}" aria-expanded="${op}" title="Ayrıntılar">${esc(it.home.name)} – ${esc(it.away.name)} <i class="yc-ar" aria-hidden="true">${op ? '▴' : '▾'}</i></button>
-        <button class="follow" type="button" data-follow="${esc(it.id)}" aria-pressed="${fl}" aria-label="${fl ? 'Takibi bırak' : 'Maçı takip et'}">${fl ? '★' : '☆'}</button></div>
+        <button class="follow" type="button" data-follow="${esc(it.id)}" aria-pressed="${fl}" aria-label="${fl ? 'Takibi ve bildirimi kapat' : 'Maçı takip et, bildirim kur'}">${fl ? '★' : '☆'}</button></div>
       ${noteBody(m, it.text)}${more}
     </article>`;
   }
@@ -524,7 +524,7 @@
           <div id="team-chips">${teamChips()}</div>`, ' pref-teams')}
         <div class="pref-grid"><div class="pref-col">
           ${card('🔔', 'Bildirim', `
-            ${sw('notify', 'Gol bildirimi', prefs.notify, `Gol, başlama ve bitiş. Site açıkken gelir.${!HAS_N ? ' Bu tarayıcıda yalnızca ekranda çıkar.' : Notification.permission === 'denied' ? ' Tarayıcı izni kapalı; ayarlardan aç.' : ''}`)}
+            ${sw('notify', 'Gol bildirimi', prefs.notify, `15 dk kala hatırlatma, başlama, gol ve bitiş. Site açıkken gelir.${!HAS_N ? ' Bu tarayıcıda yalnızca ekranda çıkar.' : Notification.permission === 'denied' ? ' Tarayıcı izni kapalı; ayarlardan aç.' : ''}`)}
             ${sw('notifyAll', 'Tüm canlı maçlar', prefs.notifyAll, 'Kapalıysa yalnızca favori ve ☆ maçlar.')}`)}
           ${card('🧭', 'İçerik', `
             <p>Yalnızca açık olan sporların maçları, haberleri ve bildirimleri gösterilir. Futbol her zaman açıktır.</p>
@@ -868,12 +868,33 @@
     if (!HAS_N) { toast('Bu tarayıcı bildirim desteklemiyor; uyarılar ekranda çıkar.'); render(false); return; }
     const p = Notification.permission === 'default' ? await Notification.requestPermission() : Notification.permission;
     if (p === 'granted') {
-      await notify('Bildirim açık', prefs.notifyAll ? 'Canlı maçlarda gol, başlama ve bitiş.' : 'Favori ve ☆ maçlarda gol, başlama ve bitiş.', 'test');
+      await notify('Bildirim açık', prefs.notifyAll ? 'Canlı maçlarda gol, başlama ve bitiş.' : 'Favori ve ☆ maçlarda 15 dk kala, başlama, gol ve bitiş.', 'test');
       if (!prefs.notifyAll && !prefs.teams.length && !prefs.follow.length) toast('Bildirim açık. Maçları ☆ ile takip et.');
     } else toast('İzin verilmedi. Tarayıcı ayarlarından açabilirsin.');
     render(false);
   }
   if (prefs.notify && canNotify()) swReady();
+
+  // Maç hatırlatması: takip edilen (☆) ya da favori takımın maçı başlamadan 15 dk önce bir kez haber verilir
+  const REM_KEY = 'sb-remind';
+  const reminded = new Set((() => { try { return JSON.parse(localStorage.getItem(REM_KEY)) || []; } catch { return []; } })());
+  function remindSoon() {
+    if (!LIVE_OK || !state.data) return;
+    const now = Date.now(); let dirty = false;
+    for (const m of allMatches()) {
+      if (m.kind !== 'versus' || m.status !== 'pre' || !sportOn(m.sport) || !mine(m) || reminded.has(m.id)) continue;
+      const left = ts(m) - now; if (left <= 0 || left > 15 * 60e3) continue;
+      reminded.add(m.id); dirty = true;
+      const title = '⏰ Maç yaklaşıyor'; const body = `${m.home.name} – ${m.away.name} · ${hm.format(new Date(m.start))}`;
+      logEvent({ t: now, id: m.id, title, body }); toast(`${title}: ${body}`);
+      if (prefs.notify) notify(title, `${body}\n${m.competition}`, `${m.id}-r`);
+    }
+    if (dirty) {
+      const ids = new Set(allMatches().map((m) => m.id));
+      try { localStorage.setItem(REM_KEY, JSON.stringify([...reminded].filter((x) => ids.has(x)))); } catch { /* depolama kapalı */ }
+    }
+  }
+  if (LIVE_OK) { setInterval(remindSoon, 60e3); setTimeout(remindSoon, 3e3); }
 
   // ================= Maç ayrıntısı (not açılınca) =================
   // Aralarındaki maçlar, son 5 maç skorları ve ilk 11. İstek yalnızca not açılınca yapılır.
@@ -1014,8 +1035,15 @@
       // Eski maçların kimliklerini birikmesin diye yalnızca güncel listedekiler tutulur.
       const ids = new Set(allMatches().map((m) => m.id)); prefs.follow = prefs.follow.filter((x) => ids.has(x));
       savePrefs();
-      fb.setAttribute('aria-pressed', on); fb.textContent = on ? '★' : '☆'; fb.title = on ? 'Takibi bırak' : 'Takip et';
+      fb.setAttribute('aria-pressed', on); fb.textContent = on ? '★' : '☆'; fb.title = on ? 'Takibi ve bildirimi kapat' : 'Takip et · bildirim kur';
       fb.classList.remove('pop'); void fb.offsetWidth; fb.classList.add('pop');
+      // ☆ = maça bildirim kurmak: bildirim kapalıysa izin istenir (dokunuşla), sonra ne zaman haber verileceği yazılır
+      if (on) {
+        const msg = '🔔 Bildirim kuruldu: başlamadan 15 dk önce, başlayınca, golde ve bitişte.';
+        if (!LIVE_OK) toast(`★ Takibe alındı. Bildirimler canlı sitede gelir: ${SITE_URL.replace('https://', '')}`);
+        else if (!prefs.notify || !canNotify()) enableNotify().then(() => { if (canNotify()) toast(msg); });
+        else toast(msg);
+      }
       if (state.page === 'ana') setTimeout(() => render(false), 350);
       return;
     }
