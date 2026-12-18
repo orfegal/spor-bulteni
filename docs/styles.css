@@ -621,3 +621,14 @@ h3 .ico { font-size: 15px; }
 .row.is-pp .m { opacity: .75; }
 .row.is-pp .d { color: #f0a028; }
 .rc { font-size: 12px; margin-left: 2px; }
+/* Günün Yorumu özeti: giriş cümlesi + kısa listeler */
+.yozet p { margin: 0; font-weight: 600; }
+.yz-g { margin-top: 10px; }
+.yz-h { font-size: 12.5px; font-weight: 600; color: var(--faint); margin-bottom: 2px; }
+.yz-i { display: flex; gap: 12px; padding: 6px 0; border-top: 1px solid var(--line2); }
+.yz-g .yz-i:first-of-type { border-top: 0; }
+.yz-t { flex: none; width: 52px; color: var(--muted); font-size: 13.5px; font-variant-numeric: tabular-nums; padding-top: 1px; }
+.yz-m { min-width: 0; }
+.yz-m b { font-weight: 600; }
+.yz-m small { color: var(--faint); font-size: 12.5px; margin-left: 4px; }
+.yz-s { display: block; color: var(--text2); font-size: 14px; }

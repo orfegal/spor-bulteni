@@ -275,25 +275,42 @@
   }
   // Günün Yorumu özeti: tek paragraf, önce Türk takımları (tüm branşlar, futbol önce), sonra öne çıkan diğer futbol maçları.
   // Yalnızca verideki saat, durum, skor ve "Veriye göre" sonucundan kurulur.
+  // "Veriye göre: …" notunu sade cümleye çevirir
+  function plainVerdict(m) {
+    const v = (m.note || []).find((x) => x.startsWith('Veriye göre:')); if (!v) return '';
+    const x = v.slice(13).replace(/\.$/, '').trim();
+    if (x === 'denk maç') return 'Güçler denk görünüyor.';
+    let r = x.match(/^puanda (.+), formda (.+) önde$/); if (r) return `${r[1]} puan durumunda, ${r[2]} son maçlarda daha iyi.`;
+    r = x.match(/^(.+) önde \((puan ve form|puan|form)\)$/);
+    if (r) return r[2] === 'puan ve form' ? `${r[1]} hem puan durumunda hem son maçlarda önde.` : r[2] === 'puan' ? `${r[1]} puan durumunda önde.` : `${r[1]} son maçlarda daha iyi.`;
+    return `${x.charAt(0).toLocaleUpperCase('tr')}${x.slice(1)}.`;
+  }
+  // Günün Yorumu özeti: kısa giriş + iki küçük liste (Türk takımları, öne çıkanlar); her maç tek satır + sade yorum
   function dailySummary(y) {
     const today = trYmd(Date.now());
     const cur = (it) => allMatches().find((x) => x.id === it.id) || it;
-    const st = (m) => {
-      const sc = m.home.score != null && m.away.score != null ? `${m.home.score}–${m.away.score}` : '';
-      if (m.status === 'live') return sc ? `şu an ${sc}` : 'başladı';
-      if (m.status === 'post') return sc ? `bitti, ${sc}` : 'bitti';
-      if (m.status === 'postponed') return 'ertelendi';
-      return hm.format(new Date(m.start));
-    };
-    const vd = (m) => { const v = (m.note || []).find((x) => x.startsWith('Veriye göre:')); return m.status === 'pre' && v ? `; veriye göre ${v.slice(13).replace(/\.$/, '')}` : ''; };
-    const one = (m) => `${m.home.name} – ${m.away.name} ${st(m)} (${m.competition})${vd(m)}`;
+    const sc = (m) => (m.home.score != null && m.away.score != null ? `${m.home.score}–${m.away.score}` : '');
+    const when2 = (m) => (m.status === 'live' ? 'Canlı' : m.status === 'post' ? 'Bitti' : m.status === 'postponed' ? 'Ertelendi' : hm.format(new Date(m.start)));
+    const say = (m) => (m.status === 'live' ? (sc(m) ? `Şu an ${sc(m)}.` : 'Maç başladı.') : m.status === 'post' ? (sc(m) ? `Sonuç ${sc(m)}.` : 'Maç bitti.') : plainVerdict(m));
+    const item = (m) => ({ time: when2(m), teams: `${isFoot(m) ? '' : `${ICON[m.sport] || ''} `}${m.home.name} – ${m.away.name}`, comp: m.competition, say: say(m) });
     const tr = allMatches().filter((m) => m.kind === 'versus' && m.turkish && sportOn(m.sport) && trYmd(ts(m)) === today)
       .sort((a, b) => isFoot(b) - isFoot(a) || ts(a) - ts(b)).slice(0, 4);
-    const others = y.items.filter((it) => !it.turkish).slice(0, 3).map(cur);
-    const parts = [`Bugün ${y.items.length} futbol maçı var.`];
-    parts.push(tr.length ? `Türk takımları: ${tr.map(one).join('. ')}.` : 'Bugün Türk takımı maçı yok.');
-    if (others.length) parts.push(`Öne çıkan diğer maçlar: ${others.map((m) => `${m.home.name} – ${m.away.name} ${st(m)}`).join(', ')}.`);
-    return parts.join(' ');
+    const trIds = new Set(tr.map((m) => m.id));
+    const others = y.items.filter((it) => !it.turkish && !trIds.has(it.id)).slice(0, 3).map(cur).sort((a, b) => ts(a) - ts(b));
+    const n = y.items.length;
+    const lead = `Bugün ${n} futbol maçı var. ${tr.length ? `Türk takımlarının ${tr.length} maçı var.` : 'Türk takımı maçı yok.'}`;
+    const groups = [];
+    if (tr.length) groups.push({ title: '🇹🇷 Türk takımları', items: tr.map(item) });
+    if (others.length) groups.push({ title: 'Öne çıkanlar', items: others.map(item) });
+    return { lead, groups };
+  }
+  function dailySummaryHtml(y) {
+    const s = dailySummary(y);
+    return `<div class="yozet"><p>${esc(s.lead)}</p>${s.groups.map((g) => `<div class="yz-g"><div class="yz-h">${esc(g.title)}</div>${g.items.map((it) => `<div class="yz-i"><span class="yz-t">${esc(it.time)}</span><span class="yz-m"><b>${esc(it.teams)}</b> <small>${esc(it.comp)}</small>${it.say ? `<span class="yz-s">${esc(it.say)}</span>` : ''}</span></div>`).join('')}</div>`).join('')}</div>`;
+  }
+  function dailySummaryText(y) {
+    const s = dailySummary(y);
+    return [s.lead, ...s.groups.flatMap((g) => ['', g.title, ...g.items.map((it) => `• ${it.time} ${it.teams} (${it.comp})${it.say ? ` — ${it.say}` : ''}`)])].join('\n');
   }
   function dailyBlock(d) {
     const y = d.daily; const now = Date.now(); const p = trParts(now);
@@ -306,7 +323,7 @@
       return head('<p class="hint">Yorum birazdan burada.</p></div>');
     }
     if (!y.items.length) return head('<p class="hint">Bugün maç yok.</p></div>');
-    const sum = `<p class="yozet">${esc(dailySummary(y))}</p>`;
+    const sum = dailySummaryHtml(y);
     const favs = y.items.filter((it) => isFav(it) || isFollowed(it)).sort((a, b) => ts(a) - ts(b)).slice(0, 8);
     const rest = y.items.filter((it) => !favs.includes(it)).slice(0, favs.length ? Math.max(2, 6 - favs.length) : 6);
     state.copyItems = [...favs, ...rest];
@@ -329,7 +346,7 @@
   // Paylaşım metni: gruba yapıştırmaya hazır düz metin (özet + gösterilen maçlar + uyarı)
   const SITE_URL = 'https://orfegal.github.io/spor-bulteni/';
   function dailyText(d) {
-    const y = d.daily; const out = [`⚽ Günün Yorumu · ${new Intl.DateTimeFormat('tr-TR', { timeZone: 'Europe/Istanbul', day: 'numeric', month: 'long', year: 'numeric' }).format(new Date())}`, '', dailySummary(y)];
+    const y = d.daily; const out = [`⚽ Günün Yorumu · ${new Intl.DateTimeFormat('tr-TR', { timeZone: 'Europe/Istanbul', day: 'numeric', month: 'long', year: 'numeric' }).format(new Date())}`, '', dailySummaryText(y)];
     for (const it of state.copyItems || []) {
       const m = allMatches().find((x) => x.id === it.id) || it;
       const sc = m.status !== 'pre' && m.home.score != null ? ` ${m.home.score}–${m.away.score}` : '';
