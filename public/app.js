@@ -389,8 +389,6 @@
       const live = d.matches.live.filter(isFoot).sort((a, b) => rank(b) - rank(a));
       const mine = all.filter((m) => sportOn(m.sport) && (isFav(m) || isFollowed(m))).sort((a, b) => (a.status === 'post') - (b.status === 'post') || ts(a) - ts(b));
       const soonAll = upcomingFoot(d).filter((m) => m.status === 'pre' && ts(m) > Date.now());
-      const nextTabs = dayTabs(soonAll, false);
-      const next = soonAll.filter(byDay).sort((a, b) => ts(a) - ts(b)).slice(0, 6);
       const others = [...d.matches.live, ...d.matches.upcoming].filter((m) => !isFoot(m) && sportOn(m.sport));
       const otherLive = others.filter((m) => m.status === 'live').length;
 
@@ -400,7 +398,8 @@
       if (live.length) h += `<div><h2><span class="ldot" aria-hidden="true"></span>Canlı <a href="#canli">Tümü</a></h2>${live.slice(0, 8).map((m) => row(m)).join('')}</div>`;
       h += `<div><h2>Favorilerim <a href="#tercihler">Düzenle</a></h2>${mine.length ? mine.slice(0, 8).map((m) => row(m, { detail: true, countdownOn: true })).join('')
         : '<p class="hint">Favori yok. ☆ ile ekle.</p>'}</div>`;
-      if (next.length) h += `<div><h2>Sıradaki <a href="#maclar">Tümü</a></h2>${nextTabs}${next.map((m) => row(m, { countdownOn: true })).join('')}</div>`;
+      // Sıradaki maçlar burada yalnızca başlık: tıklayınca Maçlar sayfasına gider
+      h += `<a class="teaser" href="#maclar"><span><b>Sıradaki Maçlar</b>${soonAll.length ? `${soonAll.length} futbol maçı · 7 gün` : 'Fikstür ve saatler'}</span><i aria-hidden="true">→</i></a>`;
       // Gündem burada yalnızca başlık: tıklayınca Gündem sayfasına gider
       const nN = allNews(d).length;
       h += `<a class="teaser" href="#haberler"><span><b>Gündem</b>${nN ? `${nN} güncel haber · tüm sporlar` : 'Haberler ve öne çıkan maçlar'}</span><i aria-hidden="true">→</i></a>`;
