@@ -615,3 +615,9 @@ h3 .ico { font-size: 15px; }
 .copy:focus-visible { outline: 2px solid var(--star); outline-offset: 2px; }
 .rg { font-size: 12.5px; color: var(--faint); }
 .rg b { display: inline-block; padding: 1px 6px; border: 1px solid var(--line3); border-radius: 6px; color: var(--text2); font-size: 11.5px; }
+/* Ertelenen / iptal edilen maçlar ve kırmızı kart işareti */
+.pp { display: inline-block; padding: 2px 6px; border-radius: 6px; background: rgba(240,160,40,.16); color: #f0a028; font-size: 11px; font-weight: 700; letter-spacing: .02em; }
+[data-theme="gunduz"] .pp { color: #9a5b00; background: rgba(240,160,40,.2); }
+.row.is-pp .m { opacity: .75; }
+.row.is-pp .d { color: #f0a028; }
+.rc { font-size: 12px; margin-left: 2px; }

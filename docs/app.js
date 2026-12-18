@@ -92,7 +92,7 @@
   const state = { data: null, page: 'ana', tab: {}, open: new Set(), timer: null, busy: false, prevScores: new Map(), changed: new Set(), teamQuery: '', notes: new Set(), acc: new Set() };
 
   // ================= Veri yardımcıları =================
-  const allMatches = () => (state.data ? [...state.data.matches.live, ...state.data.matches.upcoming, ...state.data.matches.results, ...(state.data.matches.later || [])] : []);
+  const allMatches = () => (state.data ? [...state.data.matches.live, ...state.data.matches.upcoming, ...state.data.matches.results, ...(state.data.matches.later || []), ...(state.data.matches.earlier || [])] : []);
   const sportOn = (s) => s === 'football' || prefs.sports[s] !== false;
   const isFav = (m) => m.kind === 'versus' && (prefs.teams.includes(m.home.fullName) || prefs.teams.includes(m.away.fullName));
   const isFollowed = (m) => prefs.follow.includes(m.id);
@@ -111,13 +111,16 @@
       if (stx.length > 8) longSt = stx;
       t = `CANLI${stx && !longSt ? ` ${esc(stx)}` : ''}`; cls += ' live';
     }
-    else if (m.status === 'postponed') t = 'Ertelendi';
-    else if (m.status === 'canceled') t = 'İptal';
+    else if (m.status === 'postponed') { t = '<span class="pp">ERTELENDİ</span>'; longSt = 'Maç ertelendi; yeni tarih açıklanınca burada görünür.'; }
+    else if (m.status === 'canceled') { t = '<span class="pp">İPTAL</span>'; longSt = 'Maç iptal edildi.'; }
     let teams; let score = '';
     if (m.kind === 'event') teams = esc(m.title);
     else {
-      const nm = (s) => (m.status === 'post' && s.winner ? `<span class="w">${esc(s.name)}</span>` : esc(s.name));
-      teams = `${nm(m.home)} – ${nm(m.away)}`;
+      // Kırmızı kart görenler takım adının yanında 🟥 (sayıyla) gösterilir
+      const reds = (side) => (m.events || []).filter((e) => e.side === side && (e.t === 'kirmizi' || e.t === 'sk')).length;
+      const rc = (side) => { const n = reds(side); return n ? ` <span class="rc" title="${n} kırmızı kart">🟥${n > 1 ? n : ''}</span>` : ''; };
+      const nm = (s, side) => `${m.status === 'post' && s.winner ? `<span class="w">${esc(s.name)}</span>` : esc(s.name)}${rc(side)}`;
+      teams = `${nm(m.home, 'h')} – ${nm(m.away, 'a')}`;
       if (m.home.score != null && m.away.score != null && m.status !== 'pre') score = `${esc(m.home.score)} – ${esc(m.away.score)}`;
     }
     let d = '';
@@ -128,13 +131,15 @@
     if (longSt) d = d ? `${longSt} · ${d}` : longSt;
     const cd = countdownOn && m.status === 'pre' ? ` <span class="cd" data-start="${esc(m.start)}">${countdown(m.start)}</span>` : '';
     const fl = isFollowed(m);
-    return `<div class="row${isFav(m) ? ' fav' : ''}${m.status === 'live' ? ' is-live' : ''}" data-id="${esc(m.id)}">
+    // Canlı ve biten futbol maçlarında ayrıntı her zaman açılabilir (sitede ESPN'den yüklenir)
+    const canOpen = m.note || m.stats || m.events || (LIVE_OK && isFoot(m) && (m.status === 'live' || m.status === 'post') && /^espn-/.test(m.id));
+    return `<div class="row${isFav(m) ? ' fav' : ''}${m.status === 'live' ? ' is-live' : ''}${m.status === 'postponed' || m.status === 'canceled' ? ' is-pp' : ''}" data-id="${esc(m.id)}">
       <span class="${cls}">${t}</span>
-      <span class="m">${m.note || m.stats || m.events ? `<button class="mt" type="button" data-note="${esc(m.id)}" aria-expanded="${state.notes.has(m.id)}">${teams}</button>` : teams}${cd}</span>
+      <span class="m">${canOpen ? `<button class="mt" type="button" data-note="${esc(m.id)}" aria-expanded="${state.notes.has(m.id)}">${teams}</button>` : teams}${cd}</span>
       <span class="s">${score}</span>
       <button class="follow" type="button" data-follow="${esc(m.id)}" aria-pressed="${fl}" aria-label="${fl ? 'Takibi bırak' : 'Maçı takip et'}" title="${fl ? 'Takibi bırak' : 'Takip et'}">${fl ? '★' : '☆'}</button>
       ${d ? `<span class="d">${esc(d)}</span>` : ''}
-      ${(m.note || m.stats || m.events) && state.notes.has(m.id) ? `<div class="mnote">${noteBody(m, noteLines(m))}${statsHtml(m)}${detailHtml(m)}</div>` : ''}
+      ${canOpen && state.notes.has(m.id) ? `<div class="mnote">${noteBody(m, noteLines(m))}${statsHtml(m)}${detailHtml(m)}</div>` : ''}
     </div>`;
   }
 
