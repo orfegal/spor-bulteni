@@ -421,23 +421,33 @@
         <div>${items.length ? grouped(items, 'today', { page: 'maclar' }) : '<p class="hint">Bu gün için seçili sekmede maç yok; başka bir gün seçin.</p>'}</div>`;
     },
     sonuclar(d) {
-      // Gün seçimi: Son 24 saat (canlı veri) ya da arşivdeki önceki günler
-      const days = d.archiveDays || [];
-      const yday = trYmd(Date.now() - 864e5).replace(/^(\d{4})(\d{2})(\d{2})$/, '$1-$2-$3');
-      const dk = days.length ? tabs('sgun', [['all', 'Son 24 saat'], ...days.map((x) => { const dt = new Date(`${x}T12:00:00Z`); return [x, x === yday ? 'Dün' : wdF.format(dt), dmF.format(dt)]; })], 'days') : '';
-      const sel = state.tab.sgun && state.tab.sgun !== 'all' ? state.tab.sgun : null;
-      let list;
-      if (sel) {
-        const a = archiveGet(sel);
-        if (a === undefined) return `<div><h1>Sonuçlar</h1>${fbar([['Gün', dk]])}</div><p class="hint">Arşiv yükleniyor…</p>`;
-        if (a === null) return `<div><h1>Sonuçlar</h1>${fbar([['Gün', dk]])}</div><p class="hint">Bu günün arşivi alınamadı.</p>`;
-        list = a.filter(isFoot);
-      } else list = d.matches.results.filter(isFoot);
+      // Gün çubuğu: 1 hafta öncesi … Bugün … 1 hafta sonrası. Geçmiş günlerde sonuçlar, ileri günlerde fikstür.
+      const m = d.matches;
+      const all = [...(m.earlier || []), ...m.results, ...m.live, ...m.upcoming, ...(m.later || [])].filter(isFoot)
+        .filter((x, i, a) => a.findIndex((y) => y.id === x.id) === i);
+      const today = trYmd(Date.now()); const yday = trYmd(Date.now() - 864e5); const tom = trYmd(Date.now() + 864e5);
+      const lo = trYmd(Date.now() - 7 * 864e5); const hi = trYmd(Date.now() + 7 * 864e5);
+      const inRange = all.filter((x) => dayKey(x) >= lo && dayKey(x) <= hi);
+      const first = new Map();
+      for (const x of [...inRange].sort((a, b) => ts(a) - ts(b))) if (!first.has(dayKey(x))) first.set(dayKey(x), x);
+      if (!first.has(today)) first.set(today, null);
+      const label = (k) => (k === today ? 'Bugün' : k === yday ? 'Dün' : k === tom ? 'Yarın' : wdF.format(new Date(first.get(k).start)));
+      const keys = [...first.keys()].sort().map((k) => { const n = inRange.filter((x) => dayKey(x) === k).length; return [k, label(k), `${first.get(k) ? dmF.format(new Date(first.get(k).start)) : dmF.format(new Date())} · ${n}`]; });
+      // Varsayılan gün: bugün biten maç varsa bugün, yoksa en yakın geçmiş gün
+      if (!state.tab.sgun || !keys.some(([k]) => k === state.tab.sgun)) {
+        const done = (k) => inRange.some((x) => dayKey(x) === k && x.status === 'post');
+        state.tab.sgun = done(today) ? today : ([...keys].reverse().find(([k]) => k < today && done(k)) || [today])[0];
+      }
+      const dk = tabs('sgun', keys, 'days scroll');
+      const sel = state.tab.sgun;
+      const list = inRange.filter((x) => dayKey(x) === sel);
       const t = tabs('sonuclar', leagueKeys(list), 'scroll');
       const items = list.filter(byTab(state.tab.sonuclar));
-      return `<div><h1>Sonuçlar</h1>${dk ? fbar([['Gün', dk], ['Lig', t]]) : t}</div>
-        <div>${items.length ? grouped(items, sel ? `arc-${sel}` : 'res', { detail: !sel, page: 'sonuclar', full: state.tab.sonuclar.startsWith('c:') }) : '<p class="hint">Biten maç yok.</p>'}</div>`;
+      const kind = sel > today ? 'Fikstür' : sel === today ? 'Bugün' : 'Sonuçlar';
+      return `<div><div class="ph"><h1>Sonuçlar</h1><span class="ph-n">1 hafta önce ve sonrası · saatler TSİ</span></div>${fbar([['Gün', dk], ['Lig', t]])}</div>
+        <div>${items.length ? grouped(items, `s-${sel}`, { detail: true, page: 'sonuclar', full: state.tab.sonuclar.startsWith('c:') }) : `<p class="hint">${kind === 'Fikstür' ? 'Bu gün için maç yok.' : 'Bu gün için biten maç yok.'}</p>`}</div>`;
     },
+
 
     haberler(d) {
       // Tüm branşların haberleri burada; sekmeler: Tümü, Türkiye, ardından haberi olan her açık spor
@@ -548,6 +558,8 @@
     const view = $('view');
     if (!state.data && state.page !== 'tercihler') { view.innerHTML = '<p class="muted">Yükleniyor…</p>'; return; }
     view.innerHTML = PAGE[state.page](state.data);
+    // Kayan gün/lig çubuklarında seçili düğme görünür alana getirilir
+    view.querySelectorAll('.fl .tabs [aria-pressed="true"]').forEach((el) => { const bar = el.parentElement; bar.scrollLeft = el.offsetLeft - bar.clientWidth / 2 + el.offsetWidth / 2; });
     if (focus) {
       view.classList.remove('enter'); void view.offsetWidth; view.classList.add('enter');
       clearTimeout(state.enterT); state.enterT = setTimeout(() => view.classList.remove('enter'), 1400);
