@@ -524,7 +524,7 @@
           <div id="team-chips">${teamChips()}</div>`, ' pref-teams')}
         <div class="pref-grid"><div class="pref-col">
           ${card('🔔', 'Bildirim', `
-            ${sw('notify', 'Gol bildirimi', prefs.notify, `15 dk kala hatırlatma, başlama, gol ve bitiş. Site açıkken gelir.${!HAS_N ? ' Bu tarayıcıda yalnızca ekranda çıkar.' : Notification.permission === 'denied' ? ' Tarayıcı izni kapalı; ayarlardan aç.' : ''}`)}
+            ${sw('notify', 'Maç bildirimi', prefs.notify, `15 dk kala hatırlatma, başlama, gol ve bitiş. Site açıkken gelir.${!HAS_N ? ' Bu tarayıcıda yalnızca ekranda çıkar.' : Notification.permission === 'denied' ? ' Tarayıcı izni kapalı; ayarlardan aç.' : ''}`)}
             ${sw('notifyAll', 'Tüm canlı maçlar', prefs.notifyAll, 'Kapalıysa yalnızca favori ve ☆ maçlar.')}`)}
           ${card('🧭', 'İçerik', `
             <p>Yalnızca açık olan sporların maçları, haberleri ve bildirimleri gösterilir. Futbol her zaman açıktır.</p>
@@ -642,7 +642,7 @@
       const stale = d.sources.filter((s) => s.stale);
       if (stale.length) out.push(`Eski veri gösteriliyor: ${stale.map((s) => esc(s.name)).join(', ')}`);
       const age = Date.now() - Date.parse(d.generatedAt);
-      if (!SITE && age > 45 * 60e3) out.push(`Maç listesi ${esc(hm.format(new Date(d.generatedAt)))}'de güncellendi. Canlı skorlar anlık.`);
+      if (!SITE && age > 45 * 60e3) out.push(`Maç listesi güncellendi: ${esc(hm.format(new Date(d.generatedAt)))}. Canlı skorlar anlık.`);
     }
     $('alerts').innerHTML = out.map((t) => `<p class="alert">${t}</p>`).join('');
   }
@@ -689,7 +689,7 @@
     if (/CANCEL|ABANDON|FORFEIT/.test(n)) return 'canceled';
     return t.state === 'in' ? 'live' : t.state === 'post' ? 'post' : 'pre';
   }
-  const who = (d) => (d.athletesInvolved && d.athletesInvolved[0] ? d.athletesInvolved[0].shortName || d.athletesInvolved[0].displayName : '?');
+  const who = (d) => (d.athletesInvolved && d.athletesInvolved[0] ? d.athletesInvolved[0].shortName || d.athletesInvolved[0].displayName : '');
   function facts(c) {
     const goals = (c.details || []).filter((d) => d.scoringPlay && !d.shootout).map((d) => `${who(d)} ${d.clock ? d.clock.displayValue : ''}${d.ownGoal ? ' (k.k.)' : d.penaltyKick ? ' (p)' : ''}`.trim());
     const reds = (c.details || []).filter((d) => d.redCard).map((d) => `${who(d)} ${d.clock ? d.clock.displayValue : ''}`.trim());
@@ -989,7 +989,7 @@
     if (m.kind !== 'versus') return '';
     let h = '';
     if (m.events && m.events.length) {
-      h += `<div class="evs"><div class="evs-h">Maç akışı</div>${m.events.map((e) => `<div class="ev ev-${e.side}"><span class="ev-m">${esc(e.min)}</span><span class="ev-i" aria-hidden="true">${EV_IC[e.t] || ''}</span><span>${esc(e.p || '?')}${EV_TX[e.t] || ''} <small>${esc(e.side === 'h' ? m.home.name : m.away.name)}</small></span></div>`).join('')}</div>`;
+      h += `<div class="evs"><div class="evs-h">Maç akışı</div>${m.events.map((e) => `<div class="ev ev-${e.side}"><span class="ev-m">${esc(e.min)}</span><span class="ev-i" aria-hidden="true">${EV_IC[e.t] || ''}</span><span>${e.p ? `${esc(e.p)}${EV_TX[e.t] || ''}` : esc((EV_TX[e.t] || '').trim())} <small>${esc(e.side === 'h' ? m.home.name : m.away.name)}</small></span></div>`).join('')}</div>`;
     }
     if (m.stats && m.stats.length) {
       const num = (x) => Number(String(x).replace('%', '')) || 0;
