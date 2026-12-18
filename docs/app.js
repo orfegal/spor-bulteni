@@ -391,7 +391,6 @@
       const soonAll = upcomingFoot(d).filter((m) => m.status === 'pre' && ts(m) > Date.now());
       const nextTabs = dayTabs(soonAll, false);
       const next = soonAll.filter(byDay).sort((a, b) => ts(a) - ts(b)).slice(0, 6);
-      const top = allNews(d).filter(isFoot).slice(0, 3);
       const others = [...d.matches.live, ...d.matches.upcoming].filter((m) => !isFoot(m) && sportOn(m.sport));
       const otherLive = others.filter((m) => m.status === 'live').length;
 
@@ -402,8 +401,9 @@
       h += `<div><h2>Favorilerim <a href="#tercihler">Düzenle</a></h2>${mine.length ? mine.slice(0, 8).map((m) => row(m, { detail: true, countdownOn: true })).join('')
         : '<p class="hint">Favori yok. ☆ ile ekle.</p>'}</div>`;
       if (next.length) h += `<div><h2>Sıradaki <a href="#maclar">Tümü</a></h2>${nextTabs}${next.map((m) => row(m, { countdownOn: true })).join('')}</div>`;
-      const bz = buzzCards(d, isFoot, 3);
-      if (bz || top.length) h += `<div><h2>Gündem <a href="#haberler">Tümü</a></h2>${bz}${top.length ? newsList(top) : ''}</div>`;
+      // Gündem burada yalnızca başlık: tıklayınca Gündem sayfasına gider
+      const nN = allNews(d).length;
+      h += `<a class="teaser" href="#haberler"><span><b>Gündem</b>${nN ? `${nN} güncel haber · tüm sporlar` : 'Haberler ve öne çıkan maçlar'}</span><i aria-hidden="true">→</i></a>`;
       if (others.length) h += `<a class="teaser" href="#diger"><span><b>Diğer Sporlar</b>Bugün ${others.length} karşılaşma${otherLive ? `, ${otherLive} canlı` : ''}</span><i aria-hidden="true">→</i></a>`;
       return h;
     },
