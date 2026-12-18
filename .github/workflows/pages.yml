@@ -28,7 +28,7 @@ jobs:
       contents: write   # docs/ klasörünü main dalına göndermek için
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
       # Site üyelere özeldir: veri DATA_KEY ile şifrelenir. Secret yoksa veri yeniden üretilmez;
