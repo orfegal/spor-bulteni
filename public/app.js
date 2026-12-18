@@ -428,6 +428,18 @@
       h += order.map(([c, ms]) => `<section class="uefa-c"><h3 class="uefa-h">${comp(ms[0])}</h3>${byDays(ms)}</section>`).join('');
       h += '</div>';
     }
+    // Sıradaki maçı ESPN fikstüründe henüz olmayan turnuvalar: tek maçlık kupada son maç, diğerlerinde son maç günü
+    const info = (state.data && state.data.uefaInfo) || [];
+    if (info.length) {
+      const dY = f({ day: 'numeric', month: 'long', year: 'numeric' });
+      h += `<div><h2>Fikstürü henüz açıklanmayanlar</h2><ul class="uinfo">${info.map((u) => {
+        const l = u.last;
+        const last = !l ? '' : u.single
+          ? `Son maç ${esc(dY.format(new Date(l.start)))}: <b>${esc(l.home)} ${esc(l.hs)}–${esc(l.as)} ${esc(l.away)}</b>${l.venue ? ` · 📍 ${esc(l.venue)}` : ''}.`
+          : `Son maç günü ${esc(dY.format(new Date(l.start)))}.`;
+        return `<li><span class="uefa-h"><span class="ico" aria-hidden="true">⚽</span>${esc(u.name)}</span><span>${last} Sıradaki maç ESPN fikstüründe henüz yok.</span></li>`;
+      }).join('')}</ul></div>`;
+    }
     return h;
   }
 
