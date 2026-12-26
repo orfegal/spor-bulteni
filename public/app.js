@@ -904,16 +904,24 @@
     $('alerts').innerHTML = out.map((t) => `<p class="alert">${t}</p>`).join('');
   }
 
-  async function load() {
+  // Üstteki yenile düğmesi: yayındaki en son veriyi (skor, fikstür, haber, oran) önbelleksiz indirir.
+  // Tek dosyalık anlık görüntü ağa çıkamaz; orada yalnızca verinin saati ve sitenin yolu söylenir.
+  function refreshNow() {
+    if (!SITE) { load(true); return; }
+    const at = state.data ? `${hm.format(new Date(state.data.generatedAt))} verisi gösteriliyor. ` : '';
+    toast(`${at}Bu kopya sorgu yapamaz; güncel veri için üstteki site bağlantısını aç.`, 5000, true);
+  }
+  async function load(manual = false) {
     if (state.busy || locked()) return;
     state.busy = true; clearTimeout(state.timer);
     const btn = $('refresh'); btn.classList.add('spin'); btn.disabled = true;
     let wait = 300;
     try {
       let d;
-      if (GATE) d = await getSealed(DATA_URL);
+      const url = manual ? `${DATA_URL}?t=${Date.now()}` : DATA_URL; // elle yenilemede ara önbellek de atlanır
+      if (GATE) d = await getSealed(url);
       else {
-        const res = await fetch(DATA_URL, { cache: 'no-store' });
+        const res = await fetch(url, { cache: 'no-store' });
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         d = await res.json();
       }
@@ -926,7 +934,8 @@
       $('updated').textContent = `Güncelleme ${hm.format(new Date(d.generatedAt))}`;
       $('today').textContent = longDate.format(new Date(d.generatedAt));
       render(first); alerts(d, null); ticker(d);
-      setTimeout(pollLive, 1500);
+      setTimeout(pollLive, manual ? 0 : 1500);
+      if (manual) toast(`Veri ${hm.format(new Date(d.generatedAt))}${d.oddsAt ? ` · oranlar ${hm.format(new Date(d.oddsAt))}` : ''}`, 3500, true);
     } catch (e) {
       if (locked()) return;
       alerts(state.data, e.message);
@@ -1365,7 +1374,7 @@
   document.addEventListener('input', (e) => {
     if (e.target.id === 'team-q') { state.teamQuery = e.target.value; $('team-chips').innerHTML = teamChips(); }
   });
-  $('refresh').addEventListener('click', load);
+  $('refresh').addEventListener('click', refreshNow);
   window.addEventListener('hashchange', () => { if (!takeGiris()) route(); });
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden && state.data && Date.now() - Date.parse(state.data.generatedAt) > (state.data.refreshInSec || 300) * 1000) load();
