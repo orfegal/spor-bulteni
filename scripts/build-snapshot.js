@@ -5,6 +5,7 @@ const path = require('path');
 const { buildBulletin } = require('../lib/bulletin');
 const { readArchive } = require('../lib/archive');
 const { loadKey } = require('../lib/kilit');
+const { readCatalog } = require('../lib/sources/casino');
 const root = path.join(__dirname, '..');
 const read = (f) => fs.readFileSync(path.join(root, 'public', f), 'utf8');
 
@@ -15,6 +16,9 @@ buildBulletin().then((data) => {
   data.archive = readArchive(path.join(root, 'docs'), loadKey());
   data.archiveDays = Object.keys(data.archive).sort().reverse();
   strip(data);
+  // Casino listesi yeniden indirilmez; sitenin günde bir yazdığı dosyadan gömülür
+  const casino = readCatalog(path.join(root, 'docs'), loadKey());
+  if (casino) { data.casino = casino; data.casinoAt = casino.at; }
   const json = JSON.stringify(data).replace(/</g, '\\u003c');
   const gen = new Date(data.generatedAt);
   const stamp = new Intl.DateTimeFormat('tr-TR', { timeZone: 'Europe/Istanbul', dateStyle: 'long', timeStyle: 'short' }).format(gen);

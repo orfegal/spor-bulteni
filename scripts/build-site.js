@@ -6,6 +6,7 @@ const fs = require('fs');
 const path = require('path');
 const { buildBulletin } = require('../lib/bulletin');
 const { updateArchive, trDate } = require('../lib/archive');
+const { refreshCatalog, SOURCE: CASINO_SOURCE } = require('../lib/sources/casino');
 const { loadKey, seal, open } = require('../lib/kilit');
 const root = path.join(__dirname, '..');
 // Çıktı klasörü: varsayılan docs/ (GitHub Pages "Deploy from a branch: main /docs" ayarı için)
@@ -22,7 +23,7 @@ try { prevDaily = open(KEY, fs.readFileSync(path.join(out, 'data.bin'))).daily |
   try { prevDaily = JSON.parse(fs.readFileSync(path.join(out, 'data.json'), 'utf8')).daily || null; } catch { /* ilk yayın */ }
 }
 
-buildBulletin(new Date(), { prevDaily }).then((data) => {
+buildBulletin(new Date(), { prevDaily }).then(async (data) => {
   if (data.sources.every((s) => !s.ok && !s.stale)) {
     console.error('Hiçbir kaynaktan veri alınamadı; yayın atlanıyor (önceki sürüm yayında kalır).');
     process.exit(1);
@@ -47,6 +48,11 @@ buildBulletin(new Date(), { prevDaily }).then((data) => {
   // Sonuç arşivi (bugün hariç son 7 gün sekme olarak gösterilir)
   const today = trDate(Date.now());
   data.archiveDays = updateArchive(out, data, KEY).filter((x) => x < today).slice(0, 7);
+  // Casino RTP listesi ayrı dosyada (casino.bin); günde bir kez yenilenir
+  const casino = await refreshCatalog(out, KEY);
+  if (casino.catalog) data.casinoAt = casino.catalog.at;
+  if (casino.error) data.sources.push({ id: 'casino', name: CASINO_SOURCE, kind: 'casino', ok: false, stale: !!casino.catalog, error: casino.error, fetchedAt: casino.catalog ? casino.catalog.at : null });
+  console.log(casino.catalog ? `casino · ${casino.catalog.games.length} oyun · ${casino.catalog.at}${casino.error ? ` (yenilenemedi: ${casino.error})` : ''}` : `casino · alınamadı: ${casino.error}`);
   fs.writeFileSync(path.join(out, 'data.bin'), seal(KEY, data));
   fs.rmSync(path.join(out, 'data.json'), { force: true }); // eski şifresiz sürüm
   fs.writeFileSync(path.join(out, '.nojekyll'), '');
