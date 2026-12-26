@@ -310,6 +310,11 @@ h3::after { content: ""; flex: 1; height: 1px; background: linear-gradient(90deg
 .row .t.live::before { content: ""; display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--live); margin-right: 6px; vertical-align: 1px; animation: pulse 1.6s ease-in-out infinite; }
 .row.is-live { background: linear-gradient(100deg, rgba(var(--live-rgb),.12), rgba(var(--live-rgb),.02) 40%, rgba(var(--live-rgb),.10) 60%, rgba(var(--live-rgb),.02)); background-size: 300% 100%; animation: livebg 4s linear infinite; }
 .row .m { overflow-wrap: anywhere; }
+.odds { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; margin-top: 5px; font-size: 12px; }
+.odds span { display: inline-flex; gap: 5px; padding: 2px 7px; border: 1px solid var(--line); border-radius: 7px; background: var(--bg2); white-space: nowrap; }
+.odds i { font-style: normal; color: var(--faint); }
+.odds b { font-weight: 600; font-variant-numeric: tabular-nums; }
+.odds em { font-style: normal; font-size: 11px; color: var(--faint); }
 .row .m a { background: linear-gradient(currentColor, currentColor) 0 100% / 0 1px no-repeat; transition: background-size .3s var(--ease); }
 .row .m a:hover { background-size: 100% 1px; }
 /* skor tabelası */
