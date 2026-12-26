@@ -578,6 +578,12 @@ h3 .ico { font-size: 15px; }
 .ph { display: flex; align-items: baseline; justify-content: space-between; gap: 6px 14px; flex-wrap: wrap; }
 .ph h1 { margin-bottom: 0; }
 .ph-n { color: var(--faint); font-size: 13.5px; }
+/* Maçlar alt sekmeleri: Futbol | Diğer Sporlar */
+.subnav { display: inline-flex; gap: 4px; margin: 12px 0 0; padding: 4px; border: 1px solid var(--line); border-radius: 999px; background: var(--bg2); }
+.subnav a { padding: 6px 14px; border-radius: 999px; color: var(--muted); font-size: 14px; text-decoration: none; transition: background .25s, color .25s; }
+.subnav a:hover { color: var(--text); }
+.subnav a[aria-current="page"] { background: var(--text); color: var(--bg); }
+.subnav a:focus-visible { outline: 2px solid var(--star); outline-offset: 2px; }
 .fbar { margin: 14px 0 6px; padding: 6px 14px; border: 1px solid var(--line); border-radius: 16px; background: var(--bg2); }
 .fl { display: flex; align-items: center; gap: 12px; padding: 8px 0; min-width: 0; }
 .fl + .fl { border-top: 1px solid var(--line2); }
