@@ -56,7 +56,7 @@
   }
 
   // ================= Tercihler (yalnızca bu tarayıcıda saklanır) =================
-  const DEFAULTS = { sports: { basketball: true, volleyball: true, tennis: true, motorsport: true, handball: false, baseball: false, other: true }, teams: [], follow: [], turkeyFirst: true, notify: false, notifyAll: false };
+  const DEFAULTS = { sports: { basketball: true, volleyball: true, tennis: true, motorsport: true, handball: false, baseball: false, other: true }, teams: [], follow: [], games: [], turkeyFirst: true, notify: false, notifyAll: false };
   function loadPrefs() {
     try { const p = JSON.parse(localStorage.getItem(KEY) || 'null'); if (p) return { ...DEFAULTS, ...p, sports: { ...DEFAULTS.sports, ...p.sports } }; } catch { /* depolama kapalı olabilir */ }
     return JSON.parse(JSON.stringify(DEFAULTS));
@@ -76,7 +76,7 @@
   const SYNC_KEY = `${KEY}-uye`;
   const sync = (() => { try { return JSON.parse(localStorage.getItem(SYNC_KEY)) || {}; } catch { return {}; } })();
   function saveSync() { try { localStorage.setItem(SYNC_KEY, JSON.stringify(sync)); } catch { /* yoksay */ } }
-  const SYNCED = ['teams', 'follow', 'sports', 'turkeyFirst', 'notifyAll', 'themeSel'];
+  const SYNCED = ['teams', 'follow', 'games', 'sports', 'turkeyFirst', 'notifyAll', 'themeSel'];
   const pickSynced = (p) => Object.fromEntries(SYNCED.filter((k) => p[k] !== undefined).map((k) => [k, p[k]]));
   const fmtCode = (c) => String(c || '').toUpperCase().replace(/[^0-9A-Z]/g, '').replace(/(.{5})(?=.)/g, '$1-');
   let pushT = null;
@@ -111,7 +111,7 @@
       if (merge || r.updatedAt > (sync.at || 0)) {
         const sp = r.prefs;
         const next = { ...prefs, ...sp, sports: { ...DEFAULTS.sports, ...(sp.sports || {}) } };
-        if (merge) { next.teams = [...new Set([...(sp.teams || []), ...prefs.teams])]; next.follow = [...new Set([...(sp.follow || []), ...prefs.follow])]; }
+        if (merge) { next.teams = [...new Set([...(sp.teams || []), ...prefs.teams])]; next.follow = [...new Set([...(sp.follow || []), ...prefs.follow])]; next.games = [...new Set([...(sp.games || []), ...prefs.games])]; }
         prefs = next; saveLocal(); sync.at = r.updatedAt; applyTheme();
         if (merge) { saveSync(); await syncPush(); render(false); return; }
       }
@@ -618,7 +618,12 @@
 
   // ================= Casino: oyunların yayınlanan RTP değerleri =================
   // Liste büyük olduğu için sayfa ilk açıldığında ayrı dosyadan indirilir (anlık görüntüde veriye gömülüdür).
-  const cas = { data: null, busy: false, error: '', q: '', provider: '', sort: 'high', shown: 50 };
+  const cas = { data: null, busy: false, error: '', tab: 'slot', q: '', provider: '', sort: 'high', shown: 50 };
+  // Kaynağın tür numarası: 1 = canlı oyun, 6 = slot; kalanı (masa, crash, loto …) "Diğer"
+  const CAS_TABS = [['slot', 'Slot'], ['live', 'Canlı Casino'], ['other', 'Diğer'], ['fav', '★ Favorilerim']];
+  const casKind = (g) => (g[3] === 6 ? 'slot' : g[3] === 1 ? 'live' : 'other');
+  const inTab = (g, tab) => (tab === 'fav' ? prefs.games.includes(g[4]) : casKind(g) === tab);
+  const casKey = (c) => `${c.at}|${prefs.games.length}`;
   const fold = (s) => String(s).replace(/İ/g, 'i').toLowerCase();
   function casinoData(d) {
     if (d.casino) return d.casino;
@@ -633,28 +638,62 @@
   const pct = (v) => `%${v.toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
   function casinoList(c) {
     const q = fold(cas.q.trim()); const p = cas.provider === '' ? -1 : c.providers.indexOf(cas.provider);
-    const list = c.games.filter((g) => (p < 0 || g[1] === p) && (!q || fold(g[0]).includes(q)));
+    const list = c.games.filter((g) => inTab(g, cas.tab) && (p < 0 || g[1] === p) && (!q || fold(g[0]).includes(q)));
     const byName = (a, b) => a[0].localeCompare(b[0], 'tr');
-    list.sort(cas.sort === 'name' ? byName : (a, b) => (cas.sort === 'low' ? a[2] - b[2] : b[2] - a[2]) || byName(a, b));
-    if (!list.length) return '<p class="hint">Eşleşen oyun yok.</p>';
+    // RTP'si olmayanlar (0) her iki sıralamada da sona gider
+    list.sort(cas.sort === 'name' ? byName : (a, b) => (!a[2] - !b[2]) || (cas.sort === 'low' ? a[2] - b[2] : b[2] - a[2]) || byName(a, b));
+    if (!list.length) return `<p class="hint">${cas.tab === 'fav' && !q && p < 0 ? 'Favori oyun yok. Listedeki ☆ ile ekle.' : 'Eşleşen oyun yok.'}</p>`;
+    const row = (g) => {
+      const on = prefs.games.includes(g[4]); const label = on ? 'Favorilerden çıkar' : 'Favorilere ekle';
+      return `<li><span><b>${esc(g[0])}</b><small>${esc(c.providers[g[1]])}</small></span>${g[2] ? `<em>${pct(g[2])}</em>` : '<em class="none">RTP yok</em>'}<button class="follow" type="button" data-game="${esc(g[4])}" aria-pressed="${on}" aria-label="${label}" title="${label}">${on ? '★' : '☆'}</button></li>`;
+    };
     return `<p class="ph-n">${list.length.toLocaleString('tr-TR')} oyun</p>
-      <ul class="rtp">${list.slice(0, cas.shown).map((g) => `<li><span><b>${esc(g[0])}</b><small>${esc(c.providers[g[1]])}</small></span><em>${pct(g[2])}</em></li>`).join('')}</ul>
+      <ul class="rtp">${list.slice(0, cas.shown).map(row).join('')}</ul>
       ${list.length > cas.shown ? '<button class="btn" type="button" data-cas-more="1">Daha fazla göster</button>' : ''}`;
   }
   const casinoRefresh = () => { const el = $('cas-list'); const c = casinoData(state.data); if (el && c) el.innerHTML = casinoList(c); };
+  const casTabs = (c) => CAS_TABS.map(([k, label]) => `<button type="button" data-cas-tab="${k}" aria-pressed="${cas.tab === k}">${label} <small>${c.games.filter((g) => inTab(g, k)).length.toLocaleString('tr-TR')}</small></button>`).join('');
+  const casOpt = (v, label, cur) => `<option value="${esc(v)}"${v === cur ? ' selected' : ''}>${esc(label)}</option>`;
+  // Sağlayıcı listesi açık sekmedeki oyunlara göre daralır
+  function casProviders(c) {
+    const names = [...new Set(c.games.filter((g) => inTab(g, cas.tab)).map((g) => c.providers[g[1]]))].sort((a, b) => a.localeCompare(b, 'tr'));
+    if (cas.provider && !names.includes(cas.provider)) cas.provider = '';
+    return casOpt('', 'Tüm sağlayıcılar', cas.provider) + names.map((x) => casOpt(x, x, cas.provider)).join('');
+  }
   function casinoHtml(d) {
     const c = casinoData(d);
     const head = '<div class="ph"><h1>Casino</h1><span class="ph-n">Oyunların RTP oranları</span></div>';
     if (!c) return `${head}<p class="hint">${cas.error ? `Liste alınamadı (${esc(cas.error)}).` : GATE && d.casinoAt ? 'Liste yükleniyor…' : 'Casino listesi şu anda yok.'}</p>`;
-    const opt = (v, label, cur) => `<option value="${esc(v)}"${v === cur ? ' selected' : ''}>${esc(label)}</option>`;
+    const providers = casProviders(c);
     return `${head}
       <p class="note">RTP, oyun için yayınlanan <b>uzun vadeli teorik</b> geri ödeme oranıdır; tek bir oturumun sonucunu göstermez. %96 RTP, çok uzun vadede yatırılan her 100 birimin ortalama 4'ünün kaybedildiği anlamına gelir. Liste: ${esc(longDate.format(new Date(c.at)))} ${esc(hm.format(new Date(c.at)))}.</p>
-      <div class="cas-f" data-cas="${esc(c.at)}">
+      <div class="tabs" id="cas-tabs">${casTabs(c)}</div>
+      <div class="cas-f" data-cas="${esc(casKey(c))}">
         <input id="cas-q" type="search" placeholder="Oyun ara" aria-label="Oyun ara" autocomplete="off" value="${esc(cas.q)}">
-        <select data-cas-sel="provider" aria-label="Sağlayıcı">${opt('', 'Tüm sağlayıcılar', cas.provider)}${[...c.providers].sort((a, b) => a.localeCompare(b, 'tr')).map((x) => opt(x, x, cas.provider)).join('')}</select>
-        <select data-cas-sel="sort" aria-label="Sıralama">${opt('high', 'RTP: yüksekten düşüğe', cas.sort)}${opt('low', 'RTP: düşükten yükseğe', cas.sort)}${opt('name', 'Ada göre', cas.sort)}</select>
+        <select id="cas-prov" data-cas-sel="provider" aria-label="Sağlayıcı">${providers}</select>
+        <select data-cas-sel="sort" aria-label="Sıralama">${casOpt('high', 'RTP: yüksekten düşüğe', cas.sort)}${casOpt('low', 'RTP: düşükten yükseğe', cas.sort)}${casOpt('name', 'Ada göre', cas.sort)}</select>
       </div>
       <div id="cas-list">${casinoList(c)}</div>`;
+  }
+  // Sekme ve ☆ tıklamaları: sayfanın tamamı yeniden çizilmez
+  function casinoClick(e) {
+    const t = e.target.closest ? e.target.closest('[data-cas-tab], [data-game], [data-cas-more]') : null;
+    if (!t) return;
+    const c = casinoData(state.data); if (!c) return;
+    if (t.dataset.casMore) { cas.shown += 100; casinoRefresh(); return; }
+    if (t.dataset.casTab) { cas.tab = t.dataset.casTab; cas.shown = 50; $('cas-prov').innerHTML = casProviders(c); }
+    else {
+      const id = t.dataset.game; const on = !prefs.games.includes(id);
+      prefs.games = on ? [...prefs.games, id] : prefs.games.filter((x) => x !== id);
+      savePrefs();
+      $('view').querySelector('[data-cas]').dataset.cas = casKey(c);
+      if (cas.tab !== 'fav') {
+        const label = on ? 'Favorilerden çıkar' : 'Favorilere ekle';
+        t.setAttribute('aria-pressed', on); t.textContent = on ? '★' : '☆'; t.title = label; t.setAttribute('aria-label', label);
+        $('cas-tabs').innerHTML = casTabs(c); return;
+      }
+    }
+    $('cas-tabs').innerHTML = casTabs(c); casinoRefresh();
   }
 
   const PAGE = {
@@ -883,7 +922,7 @@
     const view = $('view');
     if (!state.data && state.page !== 'tercihler') { view.innerHTML = '<p class="muted">Yükleniyor…</p>'; return; }
     // Casino sayfasında arama kutusu yazılırken (canlı skor yenilemesiyle) yeniden çizilmez
-    if (!focus && state.page === 'casino') { const c = casinoData(state.data); const el = view.querySelector('[data-cas]'); if (c && el && el.dataset.cas === c.at) return; }
+    if (!focus && state.page === 'casino') { const c = casinoData(state.data); const el = view.querySelector('[data-cas]'); if (c && el && el.dataset.cas === casKey(c)) return; }
     view.innerHTML = PAGE[state.page](state.data);
     // Başka sayfadan açılan maç: satırına kaydırılır ve kısa süre vurgulanır
     if (state.focusId) {
@@ -1422,7 +1461,7 @@
     if (e.target.id === 'cas-q') { cas.q = e.target.value; cas.shown = 50; casinoRefresh(); }
   });
   $('refresh').addEventListener('click', refreshNow);
-  document.addEventListener('click', (e) => { if (e.target.closest && e.target.closest('[data-cas-more]')) { cas.shown += 100; casinoRefresh(); } });
+  document.addEventListener('click', casinoClick);
   window.addEventListener('hashchange', () => { if (!takeGiris()) route(); });
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden && state.data && Date.now() - Date.parse(state.data.generatedAt) > (state.data.refreshInSec || 300) * 1000) load();
