@@ -26,12 +26,15 @@ buildBulletin().then((data) => {
   let html = read('index.html');
   // Yazı tipleri tek dosyalık anlık görüntüye data: adresi olarak gömülür.
   const css = read('styles.css').replace(/url\(fonts\/([\w.-]+\.woff2)\)/g, (_, f) => `url(data:font/woff2;base64,${fs.readFileSync(path.join(root, 'public', 'fonts', f)).toString('base64')})`);
-  const js = read('app.js');
+  // Özelleştir aracı yalnızca burada vardır (claude.ai'nin yapay zekâ özelliğini kullanır)
+  const js = `${read('ozel.js')}\n${read('app.js')}`;
   const shim = `const SNAP = ${json};
 window.fetch = async (u) => { if (String(u).startsWith('/api/bulletin')) return { ok: true, json: async () => SNAP }; throw new Error('Anlık görüntüde ağ erişimi yok'); };
 `;
   const banner = `<p class="note" role="note">Son güncelleme: <b>${stamp}</b> (TSİ). Sayfa her saat kendiliğinden yenilenir. Dakika dakika canlı skor için: <a href="https://orfegal.github.io/spor-bulteni/#canli">orfegal.github.io/spor-bulteni</a></p>`;
+  const ozLink = '<a href="#ozel" data-page="ozel"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19h4L19 9l-4-4L5 15zM13 7l4 4"/></svg><span class="long">Özelleştir</span><span class="short">Özel</span></a>\n      ';
   html = html
+    .replace('<a href="#tercihler" data-page="tercihler">', () => `${ozLink}<a href="#tercihler" data-page="tercihler">`)
     .replace('<html lang="tr"', '<html lang="tr" data-site="https://orfegal.github.io/spor-bulteni/"')
     .replace('<link rel="stylesheet" href="/styles.css">', () => `<style>${css}</style>`)
     .replace('  <script src="/app.js" defer></script>\n', '')

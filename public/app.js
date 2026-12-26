@@ -4,7 +4,7 @@
   const TZ = 'Europe/Istanbul';
   // Uygulama futbol odaklıdır; diğer branşlar Maçlar menüsünün "Diğer Sporlar" alt sekmesinde yer alır.
   const OTHER = { basketball: 'Basketbol', volleyball: 'Voleybol', tennis: 'Tenis', motorsport: 'Motor Sporları', handball: 'Hentbol', baseball: 'Beyzbol', other: 'Diğer' };
-  const PAGES = ['ana', 'canli', 'maclar', 'sonuclar', 'haberler', 'diger', 'casino', 'tercihler'];
+  const PAGES = ['ana', 'canli', 'maclar', 'sonuclar', 'haberler', 'diger', 'casino', 'tercihler', ...(window.OzelArac ? ['ozel'] : [])]; // 'ozel' yalnızca claude.ai sayfasında
   const isFoot = (x) => (x.sport || x.category) === 'football';
   const PER_LEAGUE = 5;
   const DATA_URL = document.documentElement.dataset.src || '/api/bulletin';
@@ -920,6 +920,12 @@
     moveInd();
     const ln = $('live-n'); if (ln) { const n = state.data ? state.data.matches.live.filter((m) => isFoot(m) || sportOn(m.sport)).length : 0; ln.textContent = n ? String(n) : ''; ln.hidden = !n; }
     const view = $('view');
+    // Özelleştir aracı kendi durumunu tutar: yeniden çizilmez, hazır düğüm yerine konur
+    if (state.page === 'ozel') {
+      if (view.firstElementChild !== window.OzelArac.el) view.replaceChildren(window.OzelArac.el);
+      if (focus) window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
     if (!state.data && state.page !== 'tercihler') { view.innerHTML = '<p class="muted">Yükleniyor…</p>'; return; }
     // Casino sayfasında arama kutusu yazılırken (canlı skor yenilemesiyle) yeniden çizilmez
     if (!focus && state.page === 'casino') { const c = casinoData(state.data); const el = view.querySelector('[data-cas]'); if (c && el && el.dataset.cas === casKey(c)) return; }
