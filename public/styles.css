@@ -313,9 +313,12 @@ h3::after { content: ""; flex: 1; height: 1px; background: linear-gradient(90deg
 .cas-f { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
 .cas-f input, .cas-f select { flex: 1 1 180px; min-width: 0; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--bg2); color: var(--text); font: inherit; font-size: 16px; }
 .rtp { list-style: none; margin: 8px 0; padding: 0; }
-.rtp li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 2px; border-bottom: 1px solid var(--line); }
+.rtp li { display: flex; align-items: center; gap: 10px; padding: 10px 2px; border-bottom: 1px solid var(--line); }
+.rtp li > span { flex: 1; min-width: 0; }
 .rtp b { display: block; font-weight: 600; overflow-wrap: anywhere; }
 .rtp small { color: var(--faint); font-size: 12.5px; }
+.rtp em.none { font-weight: 400; font-size: 12.5px; color: var(--faint); }
+#cas-tabs small { opacity: .65; font-size: 12px; }
 .rtp em { font-style: normal; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--star); }
 .odds { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; margin-top: 5px; font-size: 12px; }
 .odds span { display: inline-flex; gap: 5px; padding: 2px 7px; border: 1px solid var(--line); border-radius: 7px; background: var(--bg2); white-space: nowrap; }
