@@ -284,12 +284,19 @@
     const canOpen = m.note || m.venue || m.stats || m.events || (LIVE_OK && isFoot(m) && (m.status === 'live' || m.status === 'post') && /^espn-/.test(m.id));
     return `<div class="row${isFav(m) ? ' fav' : ''}${m.status === 'live' ? ' is-live' : ''}${m.status === 'postponed' || m.status === 'canceled' ? ' is-pp' : ''}" data-id="${esc(m.id)}">
       <span class="${cls}">${t}</span>
-      <span class="m">${canOpen ? `<button class="mt" type="button" data-note="${esc(m.id)}" aria-expanded="${state.notes.has(m.id)}">${teams}</button>` : teams}${cd}</span>
+      <span class="m">${canOpen ? `<button class="mt" type="button" data-note="${esc(m.id)}" aria-expanded="${state.notes.has(m.id)}">${teams}</button>` : teams}${cd}${oddsHtml(m)}</span>
       <span class="s">${score}</span>
       <button class="follow" type="button" data-follow="${esc(m.id)}" aria-pressed="${fl}" aria-label="${fl ? 'Takibi ve bildirimi kapat' : 'Maçı takip et, bildirim kur'}" title="${fl ? 'Takibi ve bildirimi kapat' : 'Takip et · bildirim kur'}">${fl ? '★' : '☆'}</button>
       ${d ? `<span class="d">${esc(d)}</span>` : ''}
       ${canOpen && state.notes.has(m.id) ? `<div class="mnote">${goalsHtml(m)}${venueHtml(m)}${noteBody(m, noteLines(m))}${statsHtml(m)}${detailHtml(m)}</div>` : ''}
     </div>`;
+  }
+  // Maç öncesi oranlar: yalnızca maç başlamadıysa ve veri 2 saatten eskiyse değil. Saat her zaman yazılır.
+  function oddsHtml(m) {
+    const o = m && m.odds; const at = state.data && state.data.oddsAt;
+    if (!o || !at || m.status !== 'pre' || ts(m) <= Date.now() || Date.now() - Date.parse(at) > 2 * 3600e3) return '';
+    const b = (l, v) => `<span><i>${l}</i><b>${Number(v).toFixed(2)}</b></span>`;
+    return `<span class="odds" title="${esc(`${state.data.oddsSource || 'Oran'} · ${hm.format(new Date(at))} itibarıyla; güncel oran farklı olabilir`)}">${o.p1 ? b('1', o.p1) + b('X', o.x) + b('2', o.p2) : ''}${o.over ? b('2,5 Üst', o.over) + b('Alt', o.under) : ''}<em>${esc(hm.format(new Date(at)))}</em></span>`;
   }
   // Goller: kim, kaçıncı dakikada (ESPN maç akışı; yoksa skor tablosundaki gol listesi)
   function goalsHtml(m) {
