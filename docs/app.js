@@ -4,7 +4,7 @@
   const TZ = 'Europe/Istanbul';
   // Uygulama futbol odaklıdır; diğer branşlar Maçlar menüsünün "Diğer Sporlar" alt sekmesinde yer alır.
   const OTHER = { basketball: 'Basketbol', volleyball: 'Voleybol', tennis: 'Tenis', motorsport: 'Motor Sporları', handball: 'Hentbol', baseball: 'Beyzbol', other: 'Diğer' };
-  const PAGES = ['ana', 'canli', 'maclar', 'sonuclar', 'haberler', 'diger', 'tercihler'];
+  const PAGES = ['ana', 'canli', 'maclar', 'sonuclar', 'haberler', 'diger', 'casino', 'tercihler'];
   const isFoot = (x) => (x.sport || x.category) === 'football';
   const PER_LEAGUE = 5;
   const DATA_URL = document.documentElement.dataset.src || '/api/bulletin';
@@ -616,7 +616,49 @@
     return h;
   }
 
+  // ================= Casino: oyunların yayınlanan RTP değerleri =================
+  // Liste büyük olduğu için sayfa ilk açıldığında ayrı dosyadan indirilir (anlık görüntüde veriye gömülüdür).
+  const cas = { data: null, busy: false, error: '', q: '', provider: '', sort: 'high', shown: 50 };
+  const fold = (s) => String(s).replace(/İ/g, 'i').toLowerCase();
+  function casinoData(d) {
+    if (d.casino) return d.casino;
+    const stale = cas.data && d.casinoAt && cas.data.at !== d.casinoAt;
+    if (GATE && d.casinoAt && !cas.busy && !cas.error && (!cas.data || stale)) {
+      cas.busy = true;
+      getSealed('casino.bin').then((j) => { cas.data = j; }).catch((e) => { cas.error = e.message; })
+        .finally(() => { cas.busy = false; if (state.page === 'casino') render(false); });
+    }
+    return cas.data;
+  }
+  const pct = (v) => `%${v.toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  function casinoList(c) {
+    const q = fold(cas.q.trim()); const p = cas.provider === '' ? -1 : c.providers.indexOf(cas.provider);
+    const list = c.games.filter((g) => (p < 0 || g[1] === p) && (!q || fold(g[0]).includes(q)));
+    const byName = (a, b) => a[0].localeCompare(b[0], 'tr');
+    list.sort(cas.sort === 'name' ? byName : (a, b) => (cas.sort === 'low' ? a[2] - b[2] : b[2] - a[2]) || byName(a, b));
+    if (!list.length) return '<p class="hint">Eşleşen oyun yok.</p>';
+    return `<p class="ph-n">${list.length.toLocaleString('tr-TR')} oyun</p>
+      <ul class="rtp">${list.slice(0, cas.shown).map((g) => `<li><span><b>${esc(g[0])}</b><small>${esc(c.providers[g[1]])}</small></span><em>${pct(g[2])}</em></li>`).join('')}</ul>
+      ${list.length > cas.shown ? '<button class="btn" type="button" data-cas-more="1">Daha fazla göster</button>' : ''}`;
+  }
+  const casinoRefresh = () => { const el = $('cas-list'); const c = casinoData(state.data); if (el && c) el.innerHTML = casinoList(c); };
+  function casinoHtml(d) {
+    const c = casinoData(d);
+    const head = '<div class="ph"><h1>Casino</h1><span class="ph-n">Oyunların RTP oranları</span></div>';
+    if (!c) return `${head}<p class="hint">${cas.error ? `Liste alınamadı (${esc(cas.error)}).` : GATE && d.casinoAt ? 'Liste yükleniyor…' : 'Casino listesi şu anda yok.'}</p>`;
+    const opt = (v, label, cur) => `<option value="${esc(v)}"${v === cur ? ' selected' : ''}>${esc(label)}</option>`;
+    return `${head}
+      <p class="note">RTP, oyun için yayınlanan <b>uzun vadeli teorik</b> geri ödeme oranıdır; tek bir oturumun sonucunu göstermez. %96 RTP, çok uzun vadede yatırılan her 100 birimin ortalama 4'ünün kaybedildiği anlamına gelir. Liste: ${esc(longDate.format(new Date(c.at)))} ${esc(hm.format(new Date(c.at)))}.</p>
+      <div class="cas-f" data-cas="${esc(c.at)}">
+        <input id="cas-q" type="search" placeholder="Oyun ara" aria-label="Oyun ara" autocomplete="off" value="${esc(cas.q)}">
+        <select data-cas-sel="provider" aria-label="Sağlayıcı">${opt('', 'Tüm sağlayıcılar', cas.provider)}${[...c.providers].sort((a, b) => a.localeCompare(b, 'tr')).map((x) => opt(x, x, cas.provider)).join('')}</select>
+        <select data-cas-sel="sort" aria-label="Sıralama">${opt('high', 'RTP: yüksekten düşüğe', cas.sort)}${opt('low', 'RTP: düşükten yükseğe', cas.sort)}${opt('name', 'Ada göre', cas.sort)}</select>
+      </div>
+      <div id="cas-list">${casinoList(c)}</div>`;
+  }
+
   const PAGE = {
+    casino: casinoHtml,
     ana(d) {
       const all = allMatches();
       const live = d.matches.live.filter(isFoot).sort((a, b) => rank(b) - rank(a));
@@ -840,6 +882,8 @@
     const ln = $('live-n'); if (ln) { const n = state.data ? state.data.matches.live.filter((m) => isFoot(m) || sportOn(m.sport)).length : 0; ln.textContent = n ? String(n) : ''; ln.hidden = !n; }
     const view = $('view');
     if (!state.data && state.page !== 'tercihler') { view.innerHTML = '<p class="muted">Yükleniyor…</p>'; return; }
+    // Casino sayfasında arama kutusu yazılırken (canlı skor yenilemesiyle) yeniden çizilmez
+    if (!focus && state.page === 'casino') { const c = casinoData(state.data); const el = view.querySelector('[data-cas]'); if (c && el && el.dataset.cas === c.at) return; }
     view.innerHTML = PAGE[state.page](state.data);
     // Başka sayfadan açılan maç: satırına kaydırılır ve kısa süre vurgulanır
     if (state.focusId) {
@@ -1353,6 +1397,8 @@
     }
   });
   document.addEventListener('change', (e) => {
+    const sel = e.target.dataset && e.target.dataset.casSel;
+    if (sel) { cas[sel] = e.target.value; cas.shown = 50; casinoRefresh(); return; }
     const p = e.target.dataset && e.target.dataset.pref; if (!p) return;
     if (p === 'notify') {
       if (e.target.checked) enableNotify(); else { prefs.notify = false; savePrefs(); render(false); }
@@ -1373,8 +1419,10 @@
   });
   document.addEventListener('input', (e) => {
     if (e.target.id === 'team-q') { state.teamQuery = e.target.value; $('team-chips').innerHTML = teamChips(); }
+    if (e.target.id === 'cas-q') { cas.q = e.target.value; cas.shown = 50; casinoRefresh(); }
   });
   $('refresh').addEventListener('click', refreshNow);
+  document.addEventListener('click', (e) => { if (e.target.closest && e.target.closest('[data-cas-more]')) { cas.shown += 100; casinoRefresh(); } });
   window.addEventListener('hashchange', () => { if (!takeGiris()) route(); });
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden && state.data && Date.now() - Date.parse(state.data.generatedAt) > (state.data.refreshInSec || 300) * 1000) load();
