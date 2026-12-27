@@ -3,6 +3,7 @@
 // Site üyelere özeldir: veri şifreli yazılır (lib/kilit.js), tarayıcı üye koduyla çözer.
 // GitHub Actions dosyayı düzenli aralıklarla yeniden üretir; DATA_KEY yoksa hiçbir şey yazılmaz.
 const fs = require('fs');
+const crypto = require('crypto');
 const path = require('path');
 const { buildBulletin } = require('../lib/bulletin');
 const { updateArchive, trDate } = require('../lib/archive');
@@ -32,10 +33,13 @@ buildBulletin(new Date(), { prevDaily }).then(async (data) => {
   // Senkron sunucusunun adresi: kurulum iş akışı (sync-worker.yml) yayınladıktan sonra worker/url.txt'ye yazar
   let syncUrl = '';
   try { const u = fs.readFileSync(path.join(root, 'worker', 'url.txt'), 'utf8').trim(); if (/^https:\/\/[a-z0-9.-]+\.workers\.dev$/i.test(u)) syncUrl = u; } catch { /* henüz kurulmadı */ }
+  // Sayfa sürümü: kod değişince dosya adresleri değişir ve açık kalan sayfalar kendini yeniler (app.js · newVersion)
+  const ver = crypto.createHash('sha256').update(['index.html', 'app.js', 'styles.css'].map((f) => fs.readFileSync(path.join(root, 'public', f), 'utf8')).join('\0')).digest('hex').slice(0, 10);
+  data.appVer = ver;
   const html = fs.readFileSync(path.join(root, 'public', 'index.html'), 'utf8')
-    .replace('<html lang="tr"', '<html lang="tr" data-src="data.bin" data-gate="1"')
-    .replace('href="/styles.css"', 'href="styles.css"')
-    .replace('src="/app.js"', 'src="app.js"')
+    .replace('<html lang="tr"', `<html lang="tr" data-src="data.bin" data-gate="1" data-ver="${ver}"`)
+    .replace('href="/styles.css"', `href="styles.css?v=${ver}"`)
+    .replace('src="/app.js"', `src="app.js?v=${ver}"`)
     // Güvenlik: GitHub Pages HTTP başlığı ayarlamaya izin vermediği için politika meta etiketleriyle verilir.
     // Yalnızca sitenin kendi dosyaları yüklenebilir; satır içi/harici betik, form gönderimi, eklenti ve <base> değişikliği engellenir.
     .replace('<meta charset="utf-8">', `<meta charset="utf-8">
