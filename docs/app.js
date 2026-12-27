@@ -365,8 +365,11 @@
     if (list.some((m) => m.turkish)) keys.push(['turkey', 'Türkiye']);
     if (uefaTab) keys.push(['uefa', '🇪🇺 UEFA']);
     const comps = new Map();
-    for (const m of list) { const c = comps.get(m.competition) || { t: 0, n: 0 }; c.t = Math.max(c.t, m.tier || 0); c.n++; comps.set(m.competition, c); }
+    for (const m of list) { if (m.minor) continue; const c = comps.get(m.competition) || { t: 0, n: 0 }; c.t = Math.max(c.t, m.tier || 0); c.n++; comps.set(m.competition, c); }
     [...comps.entries()].sort((a, b) => b[1].t - a[1].t).forEach(([c, v]) => keys.push([`c:${c}`, shortComp(c), String(v.n)]));
+    // Küçük ligler tek sekmede toplanır; "Tümü" görünümünü doldurmaz
+    const minor = list.filter((m) => m.minor).length;
+    if (minor) keys.push(['minor', 'Diğer ligler', String(minor)]);
     // Bu hafta maçı olmayan ligler de sekme olarak durur; tıklanınca sıradaki maç tarihi kısa uyarı olarak çıkar
     if (allLeagues) for (const l of [...allLeagues].sort((a, b) => b.tier - a.tier)) {
       if (comps.has(l.name)) continue;
@@ -380,7 +383,7 @@
     for (const [s, l] of Object.entries(OTHER)) if (sportOn(s) && (extra.has(s) || list.some((m) => m.sport === s))) keys.push([s, `${ICON[s] || ''} ${l}`.trim()]);
     return keys;
   }
-  const byTab = (t) => (m) => t === 'all' || (t === 'fav' ? isFav(m) || isFollowed(m) : t === 'turkey' ? m.turkish : t === 'uefa' ? !!m.uefa
+  const byTab = (t) => (m) => (t === 'all' ? !m.minor || isFav(m) || isFollowed(m) : t === 'minor' ? !!m.minor : t === 'fav' ? isFav(m) || isFollowed(m) : t === 'turkey' ? m.turkish : t === 'uefa' ? !!m.uefa
     : t.startsWith('c:') ? m.competition === t.slice(2) : m.sport === t);
   // Tüm haberler (öne çıkanlar + diğerleri) puana göre
   // Sayfalarda yalnızca Türkçe haberler gösterilir; İngilizce kaynaklar yalnızca gündem sayımında kullanılır.
@@ -535,7 +538,7 @@
       out.push('', `▪️ ${hm.format(new Date(m.start))} ${m.home.name}${sc ? `${sc} ` : ' – '}${m.away.name}${st} · ${m.competition}`);
       for (const x of it.text || []) if (!/^(Canlı|Berabere:|Kazanan:|Bitti:)/.test(x)) out.push(`   ${x}`);
     }
-    out.push('', 'Veriler: ESPN, EuroLeague, AA, TRT. Tahmin değildir · 18+', SITE_URL);
+    out.push('', 'Veriler: Norabahis, ESPN, EuroLeague, AA, TRT. Tahmin değildir · 18+', SITE_URL);
     return out.join('\n');
   }
 
@@ -702,8 +705,8 @@
       const all = allMatches();
       const live = d.matches.live.filter(isFoot).sort((a, b) => rank(b) - rank(a));
       const mine = all.filter((m) => sportOn(m.sport) && (isFav(m) || isFollowed(m))).sort((a, b) => (a.status === 'post') - (b.status === 'post') || ts(a) - ts(b));
-      const soonAll = upcomingFoot(d).filter((m) => m.status === 'pre' && ts(m) > Date.now());
-      const others = [...d.matches.live, ...d.matches.upcoming].filter((m) => !isFoot(m) && sportOn(m.sport));
+      const soonAll = upcomingFoot(d).filter((m) => !m.minor && m.status === 'pre' && ts(m) > Date.now());
+      const others = [...d.matches.live, ...d.matches.upcoming].filter((m) => !m.minor && !isFoot(m) && sportOn(m.sport));
       const otherLive = others.filter((m) => m.status === 'live').length;
 
       let h = hero(d);
@@ -729,9 +732,10 @@
       const foot = d.matches.live.filter(isFoot);
       const other = d.matches.live.filter((m) => !isFoot(m) && sportOn(m.sport));
       const t = foot.length > 1 ? tabs('canli', leagueKeys(foot)) : '';
-      const items = foot.filter(byTab(foot.length > 1 ? state.tab.canli || 'all' : 'all'));
+      const pick = foot.length > 1 ? state.tab.canli || 'all' : 'all';
+      const items = pick === 'all' ? [...foot] : foot.filter(byTab(pick));
       const bell = LIVE_OK && !prefs.notify ? '<div class="notibar"><span>🔔 Gol olunca bildirim al</span><button class="btn" type="button" data-bell>Aç</button></div>' : '';
-      const soon = d.matches.upcoming.filter((m) => isFoot(m) && m.status === 'pre' && ts(m) > Date.now()).sort((a, b) => ts(a) - ts(b)).slice(0, 5);
+      const soon = d.matches.upcoming.filter((m) => isFoot(m) && !m.minor && m.status === 'pre' && ts(m) > Date.now()).sort((a, b) => ts(a) - ts(b)).slice(0, 5);
       return `<div><h1><span class="ldot" aria-hidden="true"></span>Canlı</h1>${t}</div>${bell}
         <div>${items.length ? grouped(items, 'live', { detail: true }) : `<p class="hint">${foot.length ? 'Bu seçimde canlı maç yok.' : 'Şu an canlı futbol maçı yok.'}</p>`}</div>
         ${other.length ? `<div><h2>Diğer sporlar</h2>${grouped(other, 'o-live', { detail: true })}</div>` : ''}
@@ -961,8 +965,8 @@
   // Üstteki kayan skor şeridi: canlı ve biten futbol maçları
   function ticker(d) {
     const el = $('ticker');
-    const pick = [...d.matches.live.filter(isFoot).sort((a, b) => rank(b) - rank(a)),
-      ...d.matches.results.filter(isFoot).sort((a, b) => rank(b) - rank(a))]
+    const pick = [...d.matches.live.filter((m) => isFoot(m) && !m.minor).sort((a, b) => rank(b) - rank(a)),
+      ...d.matches.results.filter((m) => isFoot(m) && !m.minor).sort((a, b) => rank(b) - rank(a))]
       .filter((m) => m.kind === 'versus' && m.home.score != null).slice(0, 16);
     if (!pick.length) { el.textContent = ''; return; }
     const item = (m) => `<span>${m.status === 'live' ? '<span class="tl">CANLI</span> ' : `<span class="tc">${ICON[m.sport] || ''} ${esc(m.competition)}</span>`}${esc(m.home.name)} <b>${esc(m.home.score)} – ${esc(m.away.score)}</b> ${esc(m.away.name)}</span>`;
