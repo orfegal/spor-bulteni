@@ -404,7 +404,6 @@
   }
 
   // ================= Sayfalar =================
-  const isTrTitle = (t) => /[çğıöşüÇĞİÖŞÜ]/.test(t || '');
   function buzzCards(d, filter, n) {
     const byId = new Map(allMatches().map((m) => [m.id, m]));
     const list = (d.buzz || []).map((b) => ({ ...b, m: byId.get(b.id) })).filter((b) => b.m && filter(b.m)).slice(0, n);
@@ -414,12 +413,14 @@
       const m = b.m;
       const st = m.status === 'live' ? `<span class="live">CANLI${liveSt(m) ? ` ${esc(liveSt(m))}` : ''}</span>` : m.status === 'post' ? `Bitti · ${esc(when(m.start))}` : esc(when(m.start));
       const sc = m.status !== 'pre' && m.home.score != null ? `<span class="s">${esc(m.home.score)} – ${esc(m.away.score)}</span>` : '';
+      // Yalnız Türkçe başlık gösterilir; İngilizce kaynaklar sayıma girer ama listelenmez
+      const trRefs = (b.refs || []).filter((r) => r.lang === 'tr');
       return `<article class="bz" data-id="${esc(m.id)}">
         <div class="bz-top"><span>${comp(m)}</span><span>${st}</span></div>
         <div class="bz-teams"><span>${esc(m.home.name)} – ${esc(m.away.name)}</span>${sc}</div>
         <div class="meter" aria-hidden="true"><i data-w="${Math.round((b.score / max) * 100)}"></i></div>
-        <div class="bz-cnt">${b.mentions} haberde geçti${b.refs && b.refs.length ? ' · neden konuşuluyor:' : ''}</div>
-        ${b.refs && b.refs.length ? `<ul class="bz-why">${[...b.refs].sort((x, y) => isTrTitle(y.title) - isTrTitle(x.title)).slice(0, 2).map((r) => `<li>${/^https:\/\//.test(r.link || '') ? `<a href="${esc(r.link)}" target="_blank" rel="noopener noreferrer">${esc(r.title)}</a>` : esc(r.title)} <small>${esc(r.source)} · ${ago(r.published)}</small></li>`).join('')}</ul>` : ''}
+        <div class="bz-cnt">${b.mentions} haberde geçti${trRefs.length ? ' · neden konuşuluyor:' : b.refs && b.refs.length ? ' (yabancı basında)' : ''}</div>
+        ${trRefs.length ? `<ul class="bz-why">${trRefs.slice(0, 2).map((r) => `<li>${/^https:\/\//.test(r.link || '') ? `<a href="${esc(r.link)}" target="_blank" rel="noopener noreferrer">${esc(r.title)}</a>` : esc(r.title)} <small>${esc(r.source)} · ${ago(r.published)}</small></li>`).join('')}</ul>` : ''}
         ${m.note ? `<div class="bz-note">${noteBody(m, m.note.filter((x) => !/haberde geçti/.test(x)))}</div>` : ''}
       </article>`;
     }).join('')}</div>`;
@@ -569,7 +570,7 @@
     const sc = (m) => (m.status === 'pre' || (m.home.score == null && m.away.score == null) ? '' : `<b class="oz-s">${esc(m.home.score ?? '')}–${esc(m.away.score ?? '')}</b>`);
     const tag = (m) => (m.status === 'live' ? '<span class="oz-t live">CANLI</span>' : m.status === 'post' ? '<span class="oz-t">Bitti</span>' : `<span class="oz-t">${esc(hm.format(new Date(m.start)))}</span>`);
     // Satıra tıklanınca maçın sayfası açılır ve ayrıntısı orada açık gelir (bkz. data-goto)
-    const line = (m) => `<li><a class="oz-a" href="#${goPage(m)}" data-goto="${esc(m.id)}" title="Ayrıntılar">${tag(m)}<span class="oz-m">${esc(m.home.name)} – ${esc(m.away.name)}</span>${sc(m)}<i class="oz-ar" aria-hidden="true">›</i></a></li>`;
+    const line = (m) => `<li><a class="oz-a" href="#${goPage(m)}" data-goto="${esc(m.id)}" title="Ayrıntılar">${tag(m)}<span class="oz-m">${isFoot(m) ? '' : `${ICON[m.sport] || ''} `}${esc(m.home.name)} – ${esc(m.away.name)}</span>${sc(m)}<i class="oz-ar" aria-hidden="true">›</i></a></li>`;
     const all = allMatches().filter((m) => m.kind === 'versus' && sportOn(m.sport));
     const hasMine = prefs.teams.length || prefs.follow.length;
     const log = loadLog().slice(0, 5);
@@ -877,10 +878,12 @@
     const byComp = new Map(); const names = new Map(); const tr = new Map(); const sportOf = new Map();
     for (const m of allMatches()) {
       if (m.kind !== 'versus' || m.sport === 'tennis' || m.sport === 'other' || !sportOn(m.sport)) continue;
-      if (!byComp.has(m.competition)) byComp.set(m.competition, { sport: m.sport, teams: new Map() });
+      if (!m.minor && !byComp.has(m.competition)) byComp.set(m.competition, { sport: m.sport, teams: new Map() });
       for (const s of [m.home, m.away]) {
-        byComp.get(m.competition).teams.set(s.fullName, s.name); names.set(s.fullName, s.name); sportOf.set(s.fullName, m.sport);
-        if ((/^Türkiye/.test(m.competition) && !/1\. Lig/.test(m.competition)) || TR_TEAM_RE.test(s.fullName)) tr.set(s.fullName, s.name);
+        names.set(s.fullName, s.name); if (!sportOf.has(s.fullName)) sportOf.set(s.fullName, m.sport);
+        if (m.minor) continue;
+        byComp.get(m.competition).teams.set(s.fullName, s.name);
+        if ((m.competition === 'Türkiye Süper Lig' || TR_TEAM_RE.test(s.fullName)) && !/\((Kadınlar|Genç|Yedek)\)|U\d\d\b/.test(s.name)) tr.set(s.fullName, s.name);
       }
     }
     // Puan durumundan gelen tam takım listeleri: maçı olmayan yabancı takımlar da seçilebilir

@@ -731,3 +731,8 @@ body.locked .nav, body.locked .ticker, body.locked #refresh { display: none; }
 }
 /* 8 sekme orta genişlikte sığsın */
 @media (min-width: 641px) and (max-width: 860px) { .nav:has(a[data-page="ozel"]) a[data-page] { padding-left: 6px; padding-right: 6px; } }
+/* Altın temada başlık yazısı saydam dolguludur: kart simgeleri bu yüzden görünmüyordu */
+h2 .pi { color: var(--text); -webkit-text-fill-color: var(--text); }
+/* Ana sayfa özet kutuları içeriği kadar uzar */
+.ozet { align-items: start; }
+.gate .acct-in .btn { flex: 1 1 100%; }

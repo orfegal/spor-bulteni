@@ -9,7 +9,7 @@ window.OzelArac = (() => {
   el.className = 'oz';
   el.innerHTML = `
     <div class="ph"><h1>Özelleştir</h1><span class="ph-n">Metni yeniden yaz</span></div>
-    <p class="note">Aynı anlam, her seferinde farklı cümle. Üye adı, ID, telefon veya ödeme bilgisi yapıştırmayın.${AI ? '' : ' Burada metni sizin yapay zekâ uygulamanız yazar: komutu kopyalayın, uygulamaya yapıştırın, cevabı aşağıya geri getirin.'}</p>
+    <p class="note">Aynı anlam, her seferinde farklı cümle. Üye adı, ID, telefon veya ödeme bilgisi yapıştırma.${AI ? '' : ' Burada metni senin yapay zekâ uygulaman yazar: komutu kopyala, uygulamaya yapıştır, cevabı aşağıya geri getir.'}</p>
     <label for="oz-lib">Kayıtlı metinler (bu tarayıcıda)</label>
     <select id="oz-lib"></select>
     <div class="oz-row"><select id="oz-cat" aria-label="Kayıt türü"><option>Promosyon</option><option>Kural</option><option>Bilgi</option><option>Sakinleştirme</option></select><button id="oz-save" class="btn" type="button">Kaydet</button><button id="oz-del" class="btn" type="button">Sil</button></div>
@@ -97,8 +97,8 @@ ${src}
   async function copyPrompt() {
     const src = source(); if (!src) return;
     const text = prompt(src, [...hist, ...shown].slice(-9), 'Yalnızca 3 metni yaz; aralarına yalnızca --- yazan bir satır koy.');
-    try { await navigator.clipboard.writeText(text); $('prompt').hidden = true; msg('Komut kopyalandı. Yapay zekâ uygulamanıza yapıştırıp cevabı aşağıya getirin.', 'oz-good'); }
-    catch { $('prompt').hidden = false; $('prompt').value = text; $('prompt').select(); msg('Kopyalanamadı: seçili komutu elle kopyalayın.', 'oz-bad'); }
+    try { await navigator.clipboard.writeText(text); $('prompt').hidden = true; msg('Komut kopyalandı. Yapay zekâ uygulamana yapıştırıp cevabı aşağıya getir.', 'oz-good'); }
+    catch { $('prompt').hidden = false; $('prompt').value = text; $('prompt').select(); msg('Kopyalanamadı: seçili komutu elle kopyala.', 'oz-bad'); }
   }
   function split(t) {
     try { const j = JSON.parse(t.slice(t.indexOf('['), t.lastIndexOf(']') + 1)); if (Array.isArray(j) && j.length && j.every((x) => typeof x === 'string')) return j; } catch { /* düz metin */ }
@@ -108,8 +108,8 @@ ${src}
   function check() {
     const src = source(); if (!src) return;
     const list = split($('paste').value.trim());
-    if (!list.length) { msg('Önce yapay zekânın cevabını yapıştırın.', 'oz-bad'); return; }
-    draw(src, list).forEach((c) => { c.ai = 'Anlam kontrolü yapılmadı, okuyarak kontrol edin'; c.show(); });
+    if (!list.length) { msg('Önce yapay zekânın cevabını yapıştır.', 'oz-bad'); return; }
+    draw(src, list).forEach((c) => { c.ai = 'Anlam kontrolü yapılmadı, okuyarak kontrol et'; c.show(); });
     msg('Rakam, link ve kilitli ifadeler kontrol edildi.');
   }
 
