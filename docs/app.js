@@ -1004,6 +1004,15 @@
     const at = state.data ? `${hm.format(new Date(state.data.generatedAt))} verisi gösteriliyor. ` : '';
     toast(`${at}Bu kopya sorgu yapamaz; güncel veri için üstteki site bağlantısını aç.`, 5000, true);
   }
+  // Yeni sürüm yayınlandıysa açık kalan sayfa kendini bir kez yeniler (yalnız veri yenilenseydi eski kod çalışmaya devam ederdi).
+  // Bir alana yazılırken yenilenmez; aynı sürüm için ikinci kez denenmez.
+  function newVersion(ver) {
+    const mine = document.documentElement.dataset.ver;
+    if (!ver || !mine || ver === mine || /^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement || {}).tagName)) return false;
+    try { if (sessionStorage.getItem('sb-ver') === ver) return false; sessionStorage.setItem('sb-ver', ver); } catch { return false; }
+    location.reload();
+    return true;
+  }
   async function load(manual = false) {
     if (state.busy || locked()) return;
     state.busy = true; clearTimeout(state.timer);
@@ -1018,6 +1027,7 @@
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         d = await res.json();
       }
+      if (newVersion(d.appVer)) return;
       reapplyLive(d);
       const all = [...d.matches.live, ...d.matches.upcoming, ...d.matches.results];
       state.changed = new Set(state.data ? all.filter((m) => state.prevScores.has(m.id) && state.prevScores.get(m.id) !== scoreKey(m)).map((m) => m.id) : []);
