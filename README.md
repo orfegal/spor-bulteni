@@ -75,6 +75,12 @@ Bu bir anket veya tahmin değil, gerçek haber sayımıdır.
 **Maç notları:** Her maç için kaynak verilerinden Türkçe kısa not üretilir (`lib/notes.js`): başlama saati ve stat, puan durumu (sıra/puan),
 son 5 maç (G/B/M), biten maçta sonuç, golcüler ve kırmızı kartlar. "Veriye göre" cümlesi yalnızca maç başı puan ortalaması ve son 5 maç
 puanının karşılaştırmasıdır; haber metni çevrilmez, yorum uydurulmaz. Maç listelerinde maç adına dokununca not açılır.
+**Maç listesi, saat, durum, skor ve oranlar** Norabahis'in (BetConstruct) sunucusundan derleme sırasında alınır
+(`lib/sources/betco.js`); sanal/simülasyon maçları elenir. Yukarıdaki tablodaki kaynaklar aynı maça logo, stadyum, golcü ve
+puan durumu ekler ve sayfa açıkken canlı skoru yeniler. Bu sunucu tarayıcıdan gelen veri sorgularını bot doğrulaması
+istediği için reddeder; bu yüzden yalnız Norabahis'te olan maçların canlı skoru derleme saatine aittir. Sunucuya
+ulaşılamazsa bülten ESPN verisiyle ve oransız üretilir.
+
 Puan durumu ESPN'in `standings` uç noktasından gelir (30 dk önbellek).
 
 **Günün Özeti (ana sayfa):** Üç kısa liste: 🔔 Bildirimlerim (favori ve ☆ maçlardan bugün gelen başlama/gol/bitiş uyarıları;
