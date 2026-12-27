@@ -17,7 +17,7 @@ const CHROME = process.env.CHROME || ['google-chrome', 'google-chrome-stable', '
 });
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2', '.webmanifest': 'application/manifest+json' };
 // Sayfa → çizildiğinde görünmesi gereken başlık
-const PAGES = { ana: 'Günün Özeti', canli: 'Canlı', maclar: 'Maçlar', sonuclar: 'Sonuçlar', haberler: 'Gündem', diger: 'Diğer Sporlar', casino: 'Casino', tercihler: 'Tercihlerim' };
+const PAGES = { ana: 'Günün Özeti', canli: 'Canlı', maclar: 'Maçlar', sonuclar: 'Sonuçlar', haberler: 'Gündem', diger: 'Diğer Sporlar', casino: 'Casino', ozel: 'Özelleştir', tercihler: 'Tercihlerim' };
 
 function fail(msg) { console.error(`HATA: ${msg}`); process.exitCode = 1; }
 

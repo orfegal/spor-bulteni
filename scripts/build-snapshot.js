@@ -26,17 +26,16 @@ buildBulletin().then((data) => {
   let html = read('index.html');
   // Yazı tipleri tek dosyalık anlık görüntüye data: adresi olarak gömülür.
   const css = read('styles.css').replace(/url\(fonts\/([\w.-]+\.woff2)\)/g, (_, f) => `url(data:font/woff2;base64,${fs.readFileSync(path.join(root, 'public', 'fonts', f)).toString('base64')})`);
-  // Özelleştir aracı yalnızca burada vardır (claude.ai'nin yapay zekâ özelliğini kullanır)
+  // Özelleştir aracı betiğe birlikte gömülür (burada claude.ai'nin yapay zekâ özelliğini kullanır)
   const js = `${read('ozel.js')}\n${read('app.js')}`;
   const shim = `const SNAP = ${json};
 window.fetch = async (u) => { if (String(u).startsWith('/api/bulletin')) return { ok: true, json: async () => SNAP }; throw new Error('Anlık görüntüde ağ erişimi yok'); };
 `;
   const banner = `<p class="note" role="note">Son güncelleme: <b>${stamp}</b> (TSİ). Sayfa her saat kendiliğinden yenilenir. Dakika dakika canlı skor için: <a href="https://orfegal.github.io/spor-bulteni/#canli">orfegal.github.io/spor-bulteni</a></p>`;
-  const ozLink = '<a href="#ozel" data-page="ozel"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19h4L19 9l-4-4L5 15zM13 7l4 4"/></svg><span class="long">Özelleştir</span><span class="short">Özel</span></a>\n      ';
   html = html
-    .replace('<a href="#tercihler" data-page="tercihler">', () => `${ozLink}<a href="#tercihler" data-page="tercihler">`)
     .replace('<html lang="tr"', '<html lang="tr" data-site="https://orfegal.github.io/spor-bulteni/"')
     .replace('<link rel="stylesheet" href="/styles.css">', () => `<style>${css}</style>`)
+    .replace('  <script src="/ozel.js" defer></script>\n', '')
     .replace('  <script src="/app.js" defer></script>\n', '')
     .replace('<title>Günün Spor Bülteni</title>', '<title>Günün Spor Bülteni</title>\n  <meta name="claude:search" content="Koyu temalı, sade ve çok sayfalı günlük spor bülteni: ana sayfa özeti, haberlerde en çok anılan gündemdeki maçlar, bugünün maçları, sonuçlar ve haberler. Ziyaretçi branş ve favori takım seçer, maçları yıldızla takip eder. Mobilde alt sekme çubuğu olan bir skor ve haber uygulaması.">')
     .replace('<div id="alerts" role="status"></div>', `${banner}\n    <div id="alerts" role="status"></div>`)
