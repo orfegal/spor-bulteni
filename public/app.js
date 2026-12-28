@@ -56,7 +56,7 @@
   }
 
   // ================= Tercihler (yalnızca bu tarayıcıda saklanır) =================
-  const DEFAULTS = { sports: { basketball: true, volleyball: true, tennis: true, motorsport: true, handball: false, baseball: false, other: true }, teams: [], follow: [], games: [], turkeyFirst: true, notify: false, notifyAll: false };
+  const DEFAULTS = { sports: { basketball: true, volleyball: true, tennis: true, motorsport: true, handball: false, baseball: false, other: true }, teams: [], follow: [], games: [], providers: [], turkeyFirst: true, notify: false, notifyAll: false };
   function loadPrefs() {
     try { const p = JSON.parse(localStorage.getItem(KEY) || 'null'); if (p) return { ...DEFAULTS, ...p, sports: { ...DEFAULTS.sports, ...p.sports } }; } catch { /* depolama kapalı olabilir */ }
     return JSON.parse(JSON.stringify(DEFAULTS));
@@ -76,7 +76,7 @@
   const SYNC_KEY = `${KEY}-uye`;
   const sync = (() => { try { return JSON.parse(localStorage.getItem(SYNC_KEY)) || {}; } catch { return {}; } })();
   function saveSync() { try { localStorage.setItem(SYNC_KEY, JSON.stringify(sync)); } catch { /* yoksay */ } }
-  const SYNCED = ['teams', 'follow', 'games', 'sports', 'turkeyFirst', 'notifyAll', 'themeSel'];
+  const SYNCED = ['teams', 'follow', 'games', 'providers', 'sports', 'turkeyFirst', 'notifyAll', 'themeSel'];
   const pickSynced = (p) => Object.fromEntries(SYNCED.filter((k) => p[k] !== undefined).map((k) => [k, p[k]]));
   const fmtCode = (c) => String(c || '').toUpperCase().replace(/[^0-9A-Z]/g, '').replace(/(.{5})(?=.)/g, '$1-');
   let pushT = null;
@@ -111,7 +111,7 @@
       if (merge || r.updatedAt > (sync.at || 0)) {
         const sp = r.prefs;
         const next = { ...prefs, ...sp, sports: { ...DEFAULTS.sports, ...(sp.sports || {}) } };
-        if (merge) { next.teams = [...new Set([...(sp.teams || []), ...prefs.teams])]; next.follow = [...new Set([...(sp.follow || []), ...prefs.follow])]; next.games = [...new Set([...(sp.games || []), ...prefs.games])]; }
+        if (merge) { next.teams = [...new Set([...(sp.teams || []), ...prefs.teams])]; next.follow = [...new Set([...(sp.follow || []), ...prefs.follow])]; next.games = [...new Set([...(sp.games || []), ...prefs.games])]; next.providers = [...new Set([...(sp.providers || []), ...prefs.providers])]; }
         prefs = next; saveLocal(); sync.at = r.updatedAt; applyTheme();
         if (merge) { saveSync(); await syncPush(); render(false); return; }
       }
@@ -622,12 +622,14 @@
 
   // ================= Casino: oyunların yayınlanan RTP değerleri =================
   // Liste büyük olduğu için sayfa ilk açıldığında ayrı dosyadan indirilir (anlık görüntüde veriye gömülüdür).
-  const cas = { data: null, busy: false, error: '', tab: 'slot', q: '', provider: '', sort: 'high', shown: 50 };
+  const cas = { data: null, busy: false, error: '', tab: 'slot', q: '', provider: '', sort: 'high', shown: 50, pq: '' };
+  const FAV_PROV = '★'; // sağlayıcı süzgecinde "favori sağlayıcılarımın hepsi"
   // Kaynağın tür numarası: 1 = canlı oyun, 6 = slot; kalanı (masa, crash, loto …) "Diğer"
   const CAS_TABS = [['slot', 'Slot'], ['live', 'Canlı Casino'], ['other', 'Diğer'], ['fav', '★ Favorilerim']];
   const casKind = (g) => (g[3] === 6 ? 'slot' : g[3] === 1 ? 'live' : 'other');
   const inTab = (g, tab) => (tab === 'fav' ? prefs.games.includes(g[4]) : casKind(g) === tab);
-  const casKey = (c) => `${c.at}|${prefs.games.length}`;
+  const casKey = (c) => `${c.at}|${prefs.games.length}|${prefs.providers.join(',')}`;
+  const isFavProv = (name) => prefs.providers.includes(name);
   const fold = (s) => String(s).replace(/İ/g, 'i').toLowerCase();
   function casinoData(d) {
     if (d.casino) return d.casino;
@@ -641,12 +643,12 @@
   }
   const pct = (v) => `%${v.toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
   function casinoList(c) {
-    const q = fold(cas.q.trim()); const p = cas.provider === '' ? -1 : c.providers.indexOf(cas.provider);
-    const list = c.games.filter((g) => inTab(g, cas.tab) && (p < 0 || g[1] === p) && (!q || fold(g[0]).includes(q)));
+    const q = fold(cas.q.trim()); const p = cas.provider;
+    const list = c.games.filter((g) => inTab(g, cas.tab) && (!p || (p === FAV_PROV ? isFavProv(c.providers[g[1]]) : c.providers[g[1]] === p)) && (!q || fold(g[0]).includes(q)));
     const byName = (a, b) => a[0].localeCompare(b[0], 'tr');
     // RTP'si olmayanlar (0) her iki sıralamada da sona gider
     list.sort(cas.sort === 'name' ? byName : (a, b) => (!a[2] - !b[2]) || (cas.sort === 'low' ? a[2] - b[2] : b[2] - a[2]) || byName(a, b));
-    if (!list.length) return `<p class="hint">${cas.tab === 'fav' && !q && p < 0 ? 'Favori oyun yok. Listedeki ☆ ile ekle.' : 'Eşleşen oyun yok.'}</p>`;
+    if (!list.length) return `<p class="hint">${cas.tab === 'fav' && !q && !p ? 'Favori oyun yok. Listedeki ☆ ile ekle.' : 'Eşleşen oyun yok.'}</p>`;
     const row = (g) => {
       const on = prefs.games.includes(g[4]); const label = on ? 'Favorilerden çıkar' : 'Favorilere ekle';
       return `<li><span><b>${esc(g[0])}</b><small>${esc(c.providers[g[1]])}</small></span>${g[2] ? `<em>${pct(g[2])}</em>` : '<em class="none">RTP yok</em>'}<button class="follow" type="button" data-game="${esc(g[4])}" aria-pressed="${on}" aria-label="${label}" title="${label}">${on ? '★' : '☆'}</button></li>`;
@@ -658,11 +660,34 @@
   const casinoRefresh = () => { const el = $('cas-list'); const c = casinoData(state.data); if (el && c) el.innerHTML = casinoList(c); };
   const casTabs = (c) => CAS_TABS.map(([k, label]) => `<button type="button" data-cas-tab="${k}" aria-pressed="${cas.tab === k}">${label} <small>${c.games.filter((g) => inTab(g, k)).length.toLocaleString('tr-TR')}</small></button>`).join('');
   const casOpt = (v, label, cur) => `<option value="${esc(v)}"${v === cur ? ' selected' : ''}>${esc(label)}</option>`;
-  // Sağlayıcı listesi açık sekmedeki oyunlara göre daralır
+  // Sağlayıcı listesi açık sekmedeki oyunlara göre daralır; favoriler en üstte
+  const byTr = (a, b) => a.localeCompare(b, 'tr');
+  const favFirst = (a, b) => (isFavProv(b) - isFavProv(a)) || byTr(a, b);
+  function provCounts(c, tab) {
+    const n = new Map();
+    for (const g of c.games) if (!tab || inTab(g, tab)) n.set(c.providers[g[1]], (n.get(c.providers[g[1]]) || 0) + 1);
+    return n;
+  }
   function casProviders(c) {
-    const names = [...new Set(c.games.filter((g) => inTab(g, cas.tab)).map((g) => c.providers[g[1]]))].sort((a, b) => a.localeCompare(b, 'tr'));
-    if (cas.provider && !names.includes(cas.provider)) cas.provider = '';
-    return casOpt('', 'Tüm sağlayıcılar', cas.provider) + names.map((x) => casOpt(x, x, cas.provider)).join('');
+    const names = [...provCounts(c, cas.tab).keys()].sort(favFirst);
+    const favs = names.some(isFavProv);
+    if (cas.provider && !(cas.provider === FAV_PROV ? favs : names.includes(cas.provider))) cas.provider = '';
+    return casOpt('', 'Tüm sağlayıcılar', cas.provider) + (favs ? casOpt(FAV_PROV, '★ Favori sağlayıcılarım', cas.provider) : '')
+      + names.map((x) => casOpt(x, isFavProv(x) ? `★ ${x}` : x, cas.provider)).join('');
+  }
+  // Favori sağlayıcılar için tek dokunuşluk süzgeç düğmeleri (açık sekmede oyunu olanlar)
+  function casQuick(c) {
+    const n = provCounts(c, cas.tab);
+    const names = prefs.providers.filter((x) => n.has(x)).sort(byTr);
+    const chip = (v, label) => `<button class="chip" type="button" data-prov-pick="${esc(v)}" aria-pressed="${cas.provider === v}">${label}</button>`;
+    return (names.length > 1 ? chip(FAV_PROV, '★ Hepsi') : '') + names.map((x) => chip(x, `${esc(x)} <small>${n.get(x).toLocaleString('tr-TR')}</small>`)).join('');
+  }
+  // Favori ekleme bölümü: bütün sağlayıcılar, adıyla aranabilir
+  function casPickList(c) {
+    const n = provCounts(c); const q = fold(cas.pq.trim());
+    const names = [...n.keys()].filter((x) => !q || fold(x).includes(q)).sort(favFirst);
+    if (!names.length) return '<p class="hint">Eşleşen sağlayıcı yok.</p>';
+    return names.map((x) => `<button class="chip" type="button" data-prov-fav="${esc(x)}" aria-pressed="${isFavProv(x)}"><span aria-hidden="true">${isFavProv(x) ? '★' : '☆'}</span> ${esc(x)} <small>${n.get(x).toLocaleString('tr-TR')}</small></button>`).join('');
   }
   function casinoHtml(d) {
     const c = casinoData(d);
@@ -677,15 +702,36 @@
         <select id="cas-prov" data-cas-sel="provider" aria-label="Sağlayıcı">${providers}</select>
         <select data-cas-sel="sort" aria-label="Sıralama">${casOpt('high', 'RTP: yüksekten düşüğe', cas.sort)}${casOpt('low', 'RTP: düşükten yükseğe', cas.sort)}${casOpt('name', 'Ada göre', cas.sort)}</select>
       </div>
+      <div class="chips" id="cas-quick">${casQuick(c)}</div>
+      <details class="acc cas-pv" data-acc="casprov"${state.acc.has('casprov') ? ' open' : ''}><summary>☆ Favori sağlayıcı ekle<span class="acc-n" id="cas-pn">${prefs.providers.length}</span></summary>
+        <div class="cas-pb"><input class="search" id="cas-pq" type="search" placeholder="Sağlayıcı ara" aria-label="Sağlayıcı ara" autocomplete="off" value="${esc(cas.pq)}"><div class="chips" id="cas-pchips">${casPickList(c)}</div></div>
+      </details>
       <div id="cas-list">${casinoList(c)}</div>`;
   }
   // Sekme ve ☆ tıklamaları: sayfanın tamamı yeniden çizilmez
   function casinoClick(e) {
-    const t = e.target.closest ? e.target.closest('[data-cas-tab], [data-game], [data-cas-more]') : null;
+    const t = e.target.closest ? e.target.closest('[data-cas-tab], [data-game], [data-cas-more], [data-prov-fav], [data-prov-pick]') : null;
     if (!t) return;
     const c = casinoData(state.data); if (!c) return;
     if (t.dataset.casMore) { cas.shown += 100; casinoRefresh(); return; }
-    if (t.dataset.casTab) { cas.tab = t.dataset.casTab; cas.shown = 50; $('cas-prov').innerHTML = casProviders(c); }
+    if (t.dataset.provPick) {
+      cas.provider = cas.provider === t.dataset.provPick ? '' : t.dataset.provPick; cas.shown = 50;
+      $('cas-prov').innerHTML = casProviders(c); $('cas-quick').innerHTML = casQuick(c); casinoRefresh(); return;
+    }
+    if (t.dataset.provFav) {
+      // Listedeki düğme yerinde kalır; favoriler bir sonraki açılışta başa geçer
+      const name = t.dataset.provFav; const on = !isFavProv(name);
+      prefs.providers = on ? [...prefs.providers, name] : prefs.providers.filter((x) => x !== name);
+      savePrefs();
+      t.setAttribute('aria-pressed', on); t.firstElementChild.textContent = on ? '★' : '☆';
+      $('view').querySelector('[data-cas]').dataset.cas = casKey(c);
+      $('cas-pn').textContent = prefs.providers.length;
+      const before = cas.provider;
+      $('cas-prov').innerHTML = casProviders(c); $('cas-quick').innerHTML = casQuick(c);
+      if (before === FAV_PROV) casinoRefresh();
+      return;
+    }
+    if (t.dataset.casTab) { cas.tab = t.dataset.casTab; cas.shown = 50; $('cas-prov').innerHTML = casProviders(c); $('cas-quick').innerHTML = casQuick(c); }
     else {
       const id = t.dataset.game; const on = !prefs.games.includes(id);
       prefs.games = on ? [...prefs.games, id] : prefs.games.filter((x) => x !== id);
@@ -1460,7 +1506,7 @@
   });
   document.addEventListener('change', (e) => {
     const sel = e.target.dataset && e.target.dataset.casSel;
-    if (sel) { cas[sel] = e.target.value; cas.shown = 50; casinoRefresh(); return; }
+    if (sel) { cas[sel] = e.target.value; cas.shown = 50; const c = casinoData(state.data); if (c) $('cas-quick').innerHTML = casQuick(c); casinoRefresh(); return; }
     const p = e.target.dataset && e.target.dataset.pref; if (!p) return;
     if (p === 'notify') {
       if (e.target.checked) enableNotify(); else { prefs.notify = false; savePrefs(); render(false); }
@@ -1482,6 +1528,7 @@
   document.addEventListener('input', (e) => {
     if (e.target.id === 'team-q') { state.teamQuery = e.target.value; $('team-chips').innerHTML = teamChips(); }
     if (e.target.id === 'cas-q') { cas.q = e.target.value; cas.shown = 50; casinoRefresh(); }
+    if (e.target.id === 'cas-pq') { cas.pq = e.target.value; const c = casinoData(state.data); if (c) $('cas-pchips').innerHTML = casPickList(c); }
   });
   $('refresh').addEventListener('click', refreshNow);
   document.addEventListener('click', casinoClick);

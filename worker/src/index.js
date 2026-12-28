@@ -34,7 +34,7 @@ const SPORTS = ['basketball', 'volleyball', 'tennis', 'motorsport', 'handball', 
 const strList = (a, max, len) => (Array.isArray(a) ? [...new Set(a.filter((x) => typeof x === 'string' && x.length > 0 && x.length <= len))].slice(0, max) : []);
 export function cleanPrefs(p) {
   if (!p || typeof p !== 'object' || Array.isArray(p)) return null;
-  const out = { teams: strList(p.teams, 200, 80), follow: strList(p.follow, 400, 60), games: strList(p.games, 500, 20), sports: {} };
+  const out = { teams: strList(p.teams, 200, 80), follow: strList(p.follow, 400, 60), games: strList(p.games, 500, 20), providers: strList(p.providers, 200, 60), sports: {} };
   if (p.sports && typeof p.sports === 'object') for (const s of SPORTS) if (typeof p.sports[s] === 'boolean') out.sports[s] = p.sports[s];
   if (typeof p.turkeyFirst === 'boolean') out.turkeyFirst = p.turkeyFirst;
   if (typeof p.notifyAll === 'boolean') out.notifyAll = p.notifyAll;
