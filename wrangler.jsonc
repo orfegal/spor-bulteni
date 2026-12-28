@@ -1,7 +1,7 @@
-// Sitenin Cloudflare'de yayını: yalnızca docs/ klasöründeki hazır (verisi şifreli) dosyalar sunulur, sunucu kodu yoktur.
-// Cloudflare bu depoya bağlanınca main dalındaki her gönderimde kendisi yeniden yayınlar.
+// Sitenin Cloudflare yayını: cloudflare/worker.js güncel docs/ dosyalarını sunar, docs/ kopyası yedek olarak yüklenir.
 {
   "name": "spor-bulteni",
+  "main": "cloudflare/worker.js",
   "compatibility_date": "2026-12-01",
-  "assets": { "directory": "./docs" }
+  "assets": { "directory": "./docs", "binding": "ASSETS", "run_worker_first": true }
 }
