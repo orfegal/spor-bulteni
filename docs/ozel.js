@@ -1,15 +1,18 @@
 'use strict';
 // "Özelleştir": metni anlamını koruyarak farklı cümlelerle yeniden yazan araç (kaynak: Metin Çevirici sayfası).
-// claude.ai sayfasında metni yapay zekâ doğrudan yazar. Üye sitesinde böyle bir bağlantı (ve API anahtarı) yoktur:
-// orada komut panoya kopyalanır, üye kendi yapay zekâ uygulamasının cevabını geri yapıştırır ve aynı yerel kontrol yapılır.
+// claude.ai sayfasında metni yapay zekâ doğrudan yazar. Cloudflare'deki üye sitesinde de tek adımdır: metin,
+// sitenin kendi sunucu ucuna (/api/yaz, Workers AI) üye koduyla gönderilir; sayfada API anahtarı yoktur.
+// Sunucu yazamazsa (ya da başka bir adreste) yedek yol açılır: komutu kopyala, cevabı geri yapıştır.
 // Kayıtlı metinler yalnızca bu tarayıcıda durur.
 window.OzelArac = (() => {
   const AI = !!window.claude?.use;
+  const HOSTED = !AI && /\.workers\.dev$/.test(location.hostname);
+  const DIRECT = AI || HOSTED;
   const el = document.createElement('div');
   el.className = 'oz';
   el.innerHTML = `
     <div class="ph"><h1>Özelleştir</h1><span class="ph-n">Metni yeniden yaz</span></div>
-    <p class="note">Aynı anlam, her seferinde farklı cümle. Üye adı, ID, telefon veya ödeme bilgisi yapıştırma.${AI ? '' : ' Burada metni senin yapay zekâ uygulaman yazar: komutu kopyala, uygulamaya yapıştır, cevabı aşağıya geri getir.'}</p>
+    <p class="note">Aynı anlam, her seferinde farklı cümle. Üye adı, ID, telefon veya ödeme bilgisi yapıştırma.${AI ? '' : HOSTED ? ' Metin, yazılması için Cloudflare yapay zekâsına gönderilir.' : ' Burada metni senin yapay zekâ uygulaman yazar: komutu kopyala, uygulamaya yapıştır, cevabı aşağıya geri getir.'}</p>
     <label for="oz-lib">Kayıtlı metinler (bu tarayıcıda)</label>
     <select id="oz-lib"></select>
     <div class="oz-row"><select id="oz-cat" aria-label="Kayıt türü"><option>Promosyon</option><option>Kural</option><option>Bilgi</option><option>Sakinleştirme</option></select><button id="oz-save" class="btn" type="button">Kaydet</button><button id="oz-del" class="btn" type="button">Sil</button></div>
@@ -17,13 +20,14 @@ window.OzelArac = (() => {
     <textarea id="oz-src" placeholder="Metni yapıştır. Değişmemesi gerekenleri köşeli parantezle kilitle: [50 Free Spin]"></textarea>
     <label for="oz-tone">Üslup</label>
     <select id="oz-tone"><option>Kibar ve resmi</option><option>Sıcak ve samimi</option><option>Sakinleştirici</option><option>Kısa ve net</option></select>
-    <div class="oz-row"><button id="oz-go" class="btn" type="button">${AI ? '3 versiyon yaz' : 'Komutu kopyala'}</button><button id="oz-clear" class="btn" type="button">Temizle</button></div>
+    <div class="oz-row"><button id="oz-go" class="btn" type="button">${DIRECT ? '3 versiyon yaz' : 'Komutu kopyala'}</button><button id="oz-clear" class="btn" type="button">Temizle</button></div>
     <div class="oz-msg">Kısayol: Ctrl/⌘ + Enter</div>
     <div id="oz-status" class="oz-msg" role="status"></div>
-    ${AI ? '' : `<textarea id="oz-prompt" readonly hidden aria-label="Komut"></textarea>
+    ${AI ? '' : `<div id="oz-manual"${HOSTED ? ' hidden' : ''}>${HOSTED ? '<div class="oz-row"><button id="oz-copy" class="btn" type="button">Komutu kopyala</button></div>' : ''}
+    <textarea id="oz-prompt" readonly hidden aria-label="Komut"></textarea>
     <label for="oz-paste">Yapay zekânın cevabı</label>
     <textarea id="oz-paste" placeholder="Gelen 3 metni buraya yapıştır"></textarea>
-    <div class="oz-row"><button id="oz-check" class="btn" type="button">Cevabı kontrol et</button></div>`}
+    <div class="oz-row"><button id="oz-check" class="btn" type="button">Cevabı kontrol et</button></div></div>`}
     <div id="oz-out"></div>`;
   const $ = (id) => el.querySelector(`#oz-${id}`);
   let sample = null; let busy = false; let shown = [];
@@ -113,8 +117,44 @@ ${src}
     msg('Rakam, link ve kilitli ifadeler kontrol edildi.');
   }
 
+  // ---- Cloudflare sitesi: metin sunucuya gider, 3 versiyon geri gelir ----
+  const SERVER_ERRORS = {
+    uye: 'Üye kodun tanınmadı. Tercihlerim sayfasından çıkış yapıp kodunla yeniden gir.',
+    hiz: 'Çok sık denendi. Bir dakika sonra tekrar dene.',
+    uzun: 'Metin çok uzun (en fazla 2000 karakter). Bölerek dene.',
+    kisisel: 'Telefon, IBAN, kart veya kimlik numarası olabilir. Silip tekrar dene.',
+    kota: 'Bugünlük ücretsiz yapay zekâ hakkı doldu (saat 03:00’te yenilenir). Aşağıdaki yedek yolu kullanabilirsin.',
+  };
+  async function serverRun() {
+    if (busy) return;
+    const src = source(); if (!src) return;
+    busy = true; $('go').disabled = true; $('manual').hidden = true; msg('Yazılıyor… (10 saniye kadar sürebilir)');
+    try {
+      const r = await fetch('api/yaz', {
+        method: 'POST', credentials: 'omit', cache: 'no-store', referrerPolicy: 'no-referrer',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${window.OzelArac.uyeKodu?.() || ''}` },
+        body: JSON.stringify({ src, tone: $('tone').value, avoid: [...hist, ...shown].slice(-6) }),
+      });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) throw Object.assign(new Error('sunucu'), { code: j.error });
+      const list = split(String(j.text || ''));
+      if (!list.length) throw new Error('bos');
+      // Metin beklerken değiştirildiyse eski metnin sonucu gösterilmez
+      if ($('src').value.trim() !== src) msg('');
+      else {
+        draw(src, list).forEach((c) => { c.ai = 'Anlam kontrolü yapılmadı, okuyarak kontrol et'; c.show(); });
+        msg('Rakam, link ve kilitli ifadeler kontrol edildi.');
+      }
+    } catch (e) {
+      msg(SERVER_ERRORS[e.code] || 'Yapay zekâ şu an yazamadı. Tekrar dene ya da aşağıdaki yedek yolu kullan.', 'oz-bad');
+      if (!['uye', 'hiz', 'uzun', 'kisisel'].includes(e.code)) $('manual').hidden = false;
+    }
+    busy = false; $('go').disabled = false;
+  }
+
   // ---- claude.ai sayfası: doğrudan yazdırma ----
   async function run() {
+    if (HOSTED) { await serverRun(); return; }
     if (!AI) { await copyPrompt(); return; }
     if (busy) return;
     const src = source(); if (!src) return;
@@ -153,6 +193,7 @@ Versiyonlar: ${JSON.stringify(shown)}`, { cache: false });
   $('del').onclick = () => { const i = $('lib').value; if (i === '') { msg('Silmek için listeden bir metin seç.', 'oz-bad'); return; } lib.splice(+i, 1); store('mc-lib', lib); drawLib(); msg('Silindi.'); };
   $('go').onclick = run;
   if (!AI) $('check').onclick = check;
+  if (HOSTED) $('copy').onclick = copyPrompt;
   $('src').onkeydown = (e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); run(); } };
   // Sayfa yeni sürümle yenilenirse yazılan metin kaybolmaz
   $('src').oninput = () => { try { sessionStorage.setItem('mc-draft', $('src').value); } catch { /* kayıt kapalı */ } reset(); };
