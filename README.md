@@ -221,6 +221,14 @@ Site yalnızca üye koduyla açılır. Kodsuz açılışta yalnızca giriş ekra
   `data.json` sürümleri durur (geçmiş günlerin kamuya açık maç verisi). Eski tarayıcılar (iOS 16.4 öncesi gibi)
   şifreli veriyi açamaz; giriş ekranında güncelleme uyarısı çıkar.
 
+## Özelleştir: tek adımda yeniden yazma (Cloudflare sitesi)
+
+`cloudflare/worker.js` içindeki `POST /api/yaz`, metni Workers AI ile 3 farklı biçimde yazdırır.
+Yalnızca geçerli üye kodu (`Authorization: Bearer <kod>`) kabul edilir; sayfada API anahtarı yoktur.
+Sınırlar: metin en fazla 2000 karakter, üye başına dakikada 6 istek, Cloudflare'in günlük ücretsiz
+kotası (10.000 neuron). Metin ve sonuç kaydedilmez. GitHub Pages'te uç olmadığı için orada
+kopyala-yapıştır yolu kalır. `worker.js` veya `wrangler.jsonc` değişirse Worker yeniden yayınlanmalıdır.
+
 ## Cihazlar arası eşitleme (isteğe bağlı)
 
 Tercihler (favori takımlar, takip edilen maçlar, sporlar, tema, bildirim ayarı) aynı üye koduyla

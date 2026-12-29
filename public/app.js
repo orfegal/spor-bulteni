@@ -90,6 +90,7 @@
     if (!r.ok) { const e = new Error(j.error || `HTTP ${r.status}`); e.status = r.status; throw e; }
     return j;
   }
+  if (window.OzelArac) window.OzelArac.uyeKodu = () => sync.code || '';
   function syncFail(e) {
     if (e.status === 401 && GATE) sync.err = 'Eşitleme sunucusu bu kodu tanımıyor; seçimlerin bu cihazda kalıyor.';
     else if (e.status === 401) { delete sync.code; delete sync.label; sync.err = 'Kod geçersiz. Yöneticiden kodunu kontrol et.'; }
